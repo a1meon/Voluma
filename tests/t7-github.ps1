@@ -1,0 +1,7 @@
+﻿# 从真实 GitHub 发行版更新：把当前源码编成旧版本号，在独立目录里升级到线上最新版
+. D:\Voluma\tests\ui.ps1; $t='D:\Voluma\tests\gh'; if(Test-Path $t){ throw '残留' }; New-Item -ItemType Directory "$t\d" -Force | Out-Null
+(gc D:\Voluma\src\Info.cs -Encoding UTF8) -replace '"\d+\.\d+\.\d+\.0"','"2.0.9.0"' | Set-Content "$t\info.cs" -Encoding UTF8; $env:VOLUMA_INFO="$t\info.cs"; $env:VOLUMA_OUT="$t\Voluma.exe"; & D:\Voluma\build.ps1; Remove-Item env:VOLUMA_*
+Set-Content "$t\d\settings.txt" 'builtin=0',"cache=$t\cache","install=$t\apps",'alert=0' -Encoding UTF8; Get-Process Voluma -EA 0 | ? { $_.Path -eq 'D:\Voluma\Voluma.exe' } | Stop-Process -Force -EA 0; Start-Sleep 1; $p=Start-Process "$t\Voluma.exe" "--data $t\d" -PassThru
+try { Attach $p.Id; Hit '^设置$'; Hit '^检查更新$'; Check '从 GitHub 发现新版本' (Wait-Text '^可更新到 ' 25); Hit '^更新并重启$'; $ok=$p.WaitForExit(60000); if(-not $ok){ (El) | % { $_.Cached.Name } | sls '更新' }; Check '下载并重启' $ok; Start-Sleep 3; $n=Get-Process Voluma -EA 0 | ? { $_.MainWindowHandle -ne 0 } | select -First 1; if($n){ Attach $n.Id; Hit '^设置$'; Hit '^检查更新$'; Check '更新后为最新版本' (Wait-Text '^已是最新版本$' 25) }; Start-Sleep 2; (Get-FileHash "$t\Voluma.exe").Hash; Check '与本地发布文件一致' ((Get-FileHash "$t\Voluma.exe").Hash -eq (Get-FileHash D:\Voluma\dist\Voluma.exe).Hash) }
+finally { Get-Process Voluma -EA 0 | ? { $_.MainWindowHandle -ne 0 } | Stop-Process -Force; Start-Sleep 2; Remove-Item $t -Recurse -Force; Start-Process D:\Voluma\Voluma.exe }
+'GHDONE'
