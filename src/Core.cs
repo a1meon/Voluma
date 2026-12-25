@@ -69,12 +69,12 @@ public static partial class Core
         {
             if (l.StartsWith("cache=")) CacheRoot = l.Substring(6);
             if (l.StartsWith("install=")) InstallRoot = l.Substring(8);
-            if (l == "builtin=0") builtin = false; int v; if (l.StartsWith("alert=") && int.TryParse(l.Substring(6), out v)) Alert = v; if (l.StartsWith("limit=") && int.TryParse(l.Substring(6), out v) && v > 0) LimitMb = v; if (l == "quiet=0") Quiet = false; if (l == "tray=0") KeepTray = false;
+            if (l == "builtin=0") builtin = false; int v; if (l.StartsWith("alert=") && int.TryParse(l.Substring(6), out v)) Alert = v; if (l.StartsWith("limit=") && int.TryParse(l.Substring(6), out v) && v > 0) LimitMb = v; if (l == "quiet=0") Quiet = false; if (l == "tray=0") KeepTray = false; if (l == "update=0") AutoUpdate = false;
             if (l.StartsWith("approots="))  AppRoots = l.Substring(9).Split('|');
         }
     }
     public static void SaveSettings()
-    { Configured = true; File.WriteAllLines(SettingsFile, new[] { "cache=" + CacheRoot, "install=" + InstallRoot, "approots=" + string.Join("|", AppRoots), "alert=" + Alert, "limit=" + LimitMb, "quiet=" + (Quiet ? 1 : 0), "tray=" + (KeepTray ? 1 : 0) }.Concat(builtin ? new string[0] : new[] { "builtin=0" }), Encoding.UTF8); }
+    { Configured = true; File.WriteAllLines(SettingsFile, new[] { "cache=" + CacheRoot, "install=" + InstallRoot, "approots=" + string.Join("|", AppRoots), "alert=" + Alert, "limit=" + LimitMb, "quiet=" + (Quiet ? 1 : 0), "tray=" + (KeepTray ? 1 : 0), "update=" + (AutoUpdate ? 1 : 0) }.Concat(builtin ? new string[0] : new[] { "builtin=0" }), Encoding.UTF8); }
 
     public static List<Rule> Rules() { return Load("rules.tsv"); }
     /// 内置规则加上用户自己的规则；同一位置以用户的为准。

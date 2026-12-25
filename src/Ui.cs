@@ -393,7 +393,27 @@ class Ui
         Sub(Core.SysName + "写入提醒"); int[] mb = { 200, 1024, 5120, 10240 }; page.Children.Add(Card(V(Opt("提醒范围", Seg("alert", new[] { "关闭", "仅新应用", "新应用与大量写入" }, Core.Alert, v => { Core.Alert = v; Core.SaveSettings(); })), Opt("写入量阈值", Seg("limit", new[] { "200 MB", "1 GB", "5 GB", "10 GB" }, Array.IndexOf(mb, Core.LimitMb), v => { Core.LimitMb = mb[v]; Core.SaveSettings(); })), Opt("全屏时静默", Sw("全屏时静默", Core.Quiet, v => { Core.Quiet = v; Core.SaveSettings(); }))), 3));
         var ig = Core.Ignored(); if (ig.Count > 0) { Sub("已忽略"); var s = new StackPanel(); foreach (var p0 in ig) { var p = p0; s.Children.Add(Opt(p, Btn("移除", "Btn", () => { Core.Ignore(p, false); Settings(); }))); } page.Children.Add(Card(s, 3)); }
         Sub("常规"); page.Children.Add(Card(V(Opt("开机启动", Sw("开机启动", Core.AutoStart, v => Core.AutoStart = v)), Opt("关闭窗口后保留在托盘", Sw("关闭窗口后保留在托盘", Core.KeepTray, v => { Core.KeepTray = v; Core.SaveSettings(); }))), 3));
-        Sub("关于"); page.Children.Add(Card(Line(V(T("Voluma " + typeof(Ui).Assembly.GetName().Version.ToString(3), 14, bold: true), T("数据目录　" + Core.Dir, 12, Soft)), Btn("打开数据目录", "Btn", () => Explorer(Core.Dir, false)))));
+        Sub("更新"); page.Children.Add(Card(V(UpdateRow(), Opt("自动检查更新", Sw("自动检查更新", Core.AutoUpdate, v => { Core.AutoUpdate = v; Core.SaveSettings(); }))), 3));
+        Sub("数据"); page.Children.Add(Card(Opt(Core.Dir, Btn("打开数据目录", "Btn", () => Explorer(Core.Dir, false))), 3));
+    }
+    // ---------- 更新 ----------
+    string upText = ""; bool upBusy; Border upRow;
+    UIElement UpdateRow()
+    {
+        string s = upText != "" ? upText : Update.Latest != null ? "可更新到 " + Update.Latest : Update.Checked != DateTime.MinValue ? "已是最新版本" : ""; var right = new StackPanel { Orientation = Orientation.Horizontal };
+        if (Update.Latest != null) { var n = Btn("更新内容", "Btn", () => { try { Process.Start(new ProcessStartInfo(Update.Page) { UseShellExecute = true }); } catch (Exception e) { Say(e.Message); } }); n.Margin = new Thickness(0, 0, 8, 0); right.Children.Add(n); }
+        var b = Update.Latest != null ? Btn("更新并重启", "Primary", Upgrade) : Btn("检查更新", "Btn", () => CheckUpdate(true)); b.IsEnabled = !upBusy; right.Children.Add(b); return upRow = new Border { Padding = new Thickness(12, 9, 12, 9), Child = Line(V(T("Voluma " + Update.Now, 14, bold: true), T(s, 12, Update.Latest != null ? "#8FBCF5" : Soft)), right) };
+    }
+    void UpRefresh() { if (upRow == null || !On("NavSet")) return; var p = upRow.Parent as Panel; if (p == null) return; int i = p.Children.IndexOf(upRow); p.Children.RemoveAt(i); p.Children.Insert(i, UpdateRow()); }
+    async void CheckUpdate(bool asked)
+    {
+        if (upBusy) return; upBusy = true; if (asked) upText = "正在检查"; UpRefresh(); string err = null; await Task.Run(() => { try { Update.Check(); } catch (Exception e) { err = e.Message; } }); upBusy = false; upText = asked && err != null ? "检查失败：" + err : ""; UpRefresh();
+        if (asked || err != null || Update.Latest == null) return; string f = Path.Combine(Core.Dir, "update-told"), v = Update.Latest.ToString(); if (File.Exists(f) && File.ReadAllText(f) == v || DateTime.Now < mute || Core.Quiet && Core.Fullscreen) return; File.WriteAllText(f, v); Balloon("Voluma " + v + " 可更新", "", () => Open("NavSet"));
+    }
+    async void Upgrade()
+    {
+        if (upBusy) return; if (busy) { Say("操作进行中"); return; } upBusy = true; upText = "正在下载"; UpRefresh(); string err = null; int last = -1; await Task.Run(() => { try { Update.Download(p => { if (p == last) return; last = p; w.Dispatcher.BeginInvoke((Action)(() => { if (upBusy) { upText = "正在下载　" + p + "%"; UpRefresh(); } })); }); } catch (Exception e) { err = e.Message; } });
+        while (busy) await Task.Delay(500); if (err == null) try { Update.Apply(); Quit(); return; } catch (Exception e) { err = e.Message; } upBusy = false; upText = "更新失败：" + err; UpRefresh();
     }
     UIElement Folder(string name, string path, Action<string> set)
     {
@@ -420,6 +440,7 @@ class Ui
             {
                 if (Core.Alert > 0) { var ins = await Task.Run(() => Core.NewInstallers()); if (ins.Count > 0 && Core.InstallRoot != "" && DateTime.Now > mute) { string f = ins[0]; Balloon("安装程序已启动：" + Path.GetFileName(f), "点击更改安装目录：" + Core.InstallRoot, async () => { Open("NavInstall"); if (await Ask("更改安装目录", "请先关闭当前安装程序，再重新启动。", "重新启动")) Install(f); }); } }
                 bool live = Link.Up; if (tick % 5 == 0) { bool z = tick % 200 == 0; var hits = await Task.Run(() => Core.Watch(z)); if (!live) held.AddRange(hits.Select(h => new WriteAlert { Path = h.Path, New = true, Bytes = h.App ? 0 : 200L << 20 })); }
+                if (Core.AutoUpdate && tick % 28800 == 20) CheckUpdate(false);
                 if (live) held.AddRange(await Link.Writes((long)Core.LimitMb << 20)); if (held.Count > 0) await Deliver(); if (tick % 1200 == 10 && Core.Alert > 0 && new DriveInfo(Core.Sys).AvailableFreeSpace < 15L << 30) Balloon(Core.SysName + "空间不足 15 GB", "", () => Open("NavDisk"));
             }
             catch (Exception x) { File.AppendAllText(Path.Combine(Core.Dir, "error-log.txt"), DateTime.Now + " 监控 " + x + "\r\n"); } ticking = false;
@@ -453,9 +474,9 @@ class Ui
     [STAThread] static int Main(string[] args)
     {
         if (args.Length > 0 && Cli.Handles(args[0])) return Cli.Run(args);
-        bool shot = args.Length > 1 && args[0] == "--shot", first = true; EventWaitHandle sig = null; if (!shot) { sig = new EventWaitHandle(false, EventResetMode.AutoReset, "Voluma.Show", out first); if (!first) { sig.Set(); return 0; } }
+        Update.Await(args); bool shot = args.Length > 1 && args[0] == "--shot", first = true; EventWaitHandle sig = null; if (!shot) { sig = new EventWaitHandle(false, EventResetMode.AutoReset, "Voluma.Show", out first); if (!first) { sig.Set(); return 0; } }
         Core.LoadSettings(); var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; app.DispatcherUnhandledException += (s, e) => { File.AppendAllText(Path.Combine(Core.Dir, "error-log.txt"), DateTime.Now + " " + e.Exception + "\r\n"); e.Handled = !shot; };
-        app.Startup += async (s, e) => { var u = new Ui(shot); if (shot) { try { await u.Shots(args[1]); } catch (Exception x) { File.WriteAllText(Path.Combine(args[1], "error.txt"), x.ToString()); } app.Shutdown(); return; } if (args.Contains("--perf")) { await u.Perf(args[Array.IndexOf(args, "--perf") + 1]); return; } u.Live(); u.StartTray(sig); if (!args.Contains("--tray")) u.Open(null); else u.Rest(); };
+        app.Startup += async (s, e) => { var u = new Ui(shot); if (shot) { try { await u.Shots(args[1]); } catch (Exception x) { File.WriteAllText(Path.Combine(args[1], "error.txt"), x.ToString()); } app.Shutdown(); return; } if (args.Contains("--perf")) { await u.Perf(args[Array.IndexOf(args, "--perf") + 1]); return; } var clean = Task.Run(() => Update.Clean()); u.Live(); u.StartTray(sig); if (args.Contains("--updated")) u.Say("已更新到 " + Update.Now); if (!args.Contains("--tray")) u.Open(null); else u.Rest(); };
         app.Run(); return 0;
     }
 }

@@ -60,7 +60,7 @@ public static partial class Core
 
     // ---- 提醒设置 ----
     /// 0 关闭，1 仅新应用，2 新应用与大量写入
-    public static int Alert = 2, LimitMb = 1024; public static bool Quiet = true, KeepTray = true;
+    public static int Alert = 2, LimitMb = 1024; public static bool Quiet = true, KeepTray = true, AutoUpdate = true;
     static HashSet<string> ignored; static HashSet<string> Ign { get { return ignored ?? (ignored = new HashSet<string>(File.Exists(F("ignored.txt")) ? File.ReadAllLines(F("ignored.txt"), Encoding.UTF8) : new string[0], StringComparer.OrdinalIgnoreCase)); } }
     public static List<string> Ignored() { return Ign.ToList(); } public static bool IsIgnored(string p) { return Ign.Contains(p); }
     public static void Ignore(string p, bool on) { if (on) Ign.Add(p); else Ign.Remove(p); File.WriteAllLines(F("ignored.txt"), Ign, new UTF8Encoding(false)); if (on && File.Exists(F("pending.tsv"))) File.WriteAllLines(F("pending.tsv"), File.ReadAllLines(F("pending.tsv"), Encoding.UTF8).Where(l => !l.Equals(p, StringComparison.OrdinalIgnoreCase)), new UTF8Encoding(false)); }
