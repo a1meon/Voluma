@@ -35,8 +35,16 @@ public static partial class Core
     {
         if (!IsAppPath(src)) return "只处理 Program Files 下的软件目录";
         string n = System.IO.Path.GetFileName(src);
-        if (new[] { "Common Files", "Microsoft", "Windows", "NVIDIA", "Intel", "AMD", "dotnet", "ModifiableWindowsApps", "Internet Explorer", "WSL" }.Any(k => n.StartsWith(k, StringComparison.OrdinalIgnoreCase))) return "系统或驱动组件";
-        if (Directory.EnumerateFiles(src, "*.sys", SearchOption.AllDirectories).Any()) return "含驱动文件，需卸载后重新安装";
+        if (System_.Any(k => n.StartsWith(k, StringComparison.OrdinalIgnoreCase))) return "系统或驱动组件";
+        if (IsLink(src)) return "已是目录链接";
+        var pending = new Stack<DirectoryInfo>(); pending.Push(new DirectoryInfo(src));
+        while (pending.Count > 0)
+            foreach (var item in pending.Pop().EnumerateFileSystemInfos())
+            {
+                if ((item.Attributes & FileAttributes.ReparsePoint) != 0) return "内部含链接，未迁移";
+                if (item is DirectoryInfo) pending.Push((DirectoryInfo)item);
+                else if (item.Extension.Equals(".sys", StringComparison.OrdinalIgnoreCase)) return "含驱动文件，需卸载后重新安装";
+            }
         return null;
     }
 

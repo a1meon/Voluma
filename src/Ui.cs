@@ -51,7 +51,7 @@ class Ui
     static DockPanel Line(UIElement main, params UIElement[] right) { var d = new DockPanel(); foreach (var r in right.Reverse()) { DockPanel.SetDock(r, Dock.Right); d.Children.Add(r); } d.Children.Add(main); return d; }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
-    static readonly string[] Navs = { "NavJunk", "NavDisk", "NavCache", "NavGuard", "NavInstall", "NavMem", "NavSet" };
+    static readonly string[] Navs = { "NavDisk", "NavCache", "NavGuard", "NavInstall", "NavJunk", "NavMem", "NavSet" };
     Ui(bool shot)
     {
         this.shot = shot; using (var s = typeof(Ui).Assembly.GetManifestResourceStream("Ui.xaml")) w = (Window)XamlReader.Load(s); Treemap.Motion = Motion = !shot && SystemParameters.ClientAreaAnimation;
@@ -363,7 +363,28 @@ class Ui
     // ---------- 应用安装 ----------
     void InstallPage()
     {
-        Head("应用安装"); page.Children.Add(Card(Line(V(T("安装目录", 12, Soft), T(Core.InstallRoot == "" ? "未设置" : Core.InstallRoot, 14, bold: true)), Btn("更改", "Btn", () => F<RadioButton>("NavSet").IsChecked = true))));
+        Head("应用安装");
+        string status = !Core.Diverting ? "已关闭" : !Link.Up ? "需要管理员权限" : Link.DivertActive ? "已开启" : "已暂停，请检查目标磁盘";
+        page.Children.Add(Card(Line(V(T("安装目录", 12, Soft), T(Core.InstallRoot == "" ? "未设置" : Core.InstallRoot, 14, bold: true), T("自动安装到其他磁盘　" + status, 12, Core.Diverting && Link.Up && Link.DivertActive ? "#6CCB9F" : Soft)), Btn("更改", "Btn", () => F<RadioButton>("NavSet").IsChecked = true))));
+        var apps = Core.Moved().Where(k => Core.IsAppPath(k.Key) && Core.IsLink(k.Key)).OrderBy(k => k.Key).ToList();
+        if (apps.Count > 0)
+        {
+            Sub("已换盘的应用");
+            var list = new StackPanel();
+            foreach (var entry in apps)
+            {
+                string src = entry.Key, dst = entry.Value, name = Path.GetFileName(src);
+                var button = Btn("还原", "Btn", async () =>
+                {
+                    if (busy || !await Ask("还原 " + name, "请先关闭应用。文件将移回原位置。\n" + src, "还原")) return;
+                    await Work("正在还原 " + name, () => Elevated("apprestore", src));
+                    if (On("NavInstall")) InstallPage();
+                });
+                AutomationProperties.SetName(button, "还原 " + name);
+                list.Children.Add(new Border { Padding = new Thickness(12, 8, 12, 8), Child = Line(V(T(name), T(dst, 11.5, Soft)), button), ToolTip = src });
+            }
+            page.Children.Add(Card(list, 3));
+        }
         var a = T("拖放安装包", 16, bold: true); a.HorizontalAlignment = HorizontalAlignment.Center; var b = T("EXE · MSI", 12, Soft); b.HorizontalAlignment = HorizontalAlignment.Center; b.Margin = new Thickness(0, 4, 0, 16); var c = Btn("选择文件", "Primary", () => { var d = new Microsoft.Win32.OpenFileDialog { Filter = "安装包|*.exe;*.msi" }; if (d.ShowDialog(w) == true) Install(d.FileName); }); c.HorizontalAlignment = HorizontalAlignment.Center; page.Children.Add(Card(V(a, b, c), 48));
     }
     async void Install(string f)
@@ -372,6 +393,73 @@ class Ui
         if (!await Ask("安装 " + Path.GetFileName(f), p[0] == null ? "无法预设安装目录，需手动选择：\n" + Core.InstallRoot : "安装目录：\n" + Core.InstallRoot, "开始安装")) return; try { Core.Launched.Add(f); Process.Start(new ProcessStartInfo(p[1], p[2]) { UseShellExecute = true }); } catch (Exception e) { Say("启动失败：" + e.Message); }
     }
 
+    // ---------- 安装自动换盘 ----------
+    readonly Dictionary<string, long> lateSize = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase); readonly Dictionary<string, int> lateFail = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    readonly SemaphoreSlim divertLock = new SemaphoreSlim(1, 1);
+    async Task SyncDivert()
+    {
+        await divertLock.WaitAsync();
+        try
+        {
+            if (!Link.Up) return;
+            bool before = Link.DivertActive, changed = false;
+            foreach (var k in await Link.Diverted(Core.Diverting))
+            {
+                if (k.Value == "") { if (Core.Diverting) Core.Later(k.Key, true); continue; }
+                Core.AddMoved(k.Key, k.Value); changed = true;
+                Balloon("安装位置已更改：" + Path.GetFileName(k.Key), k.Value, () => Explorer(k.Value, false));
+            }
+            if ((changed || before != Link.DivertActive) && On("NavInstall") && w.IsVisible) InstallPage();
+        }
+        finally { divertLock.Release(); }
+    }
+    void ForgetInstall(string path)
+    {
+        Core.Later(path, false); lateSize.Remove(path); lateFail.Remove(path);
+    }
+    async Task DivertTick()
+    {
+        if (!Link.Up) return;
+        await SyncDivert();
+        if (!Core.Diverting || !Link.DivertActive || tick % 5 != 0) return;
+        await Task.Run(() => Core.Sweep());
+        foreach (var p in Core.Later())
+        {
+            if (!Core.Diverting || !Link.Up || busy) break;
+            if (!Core.IsAppPath(p) || Core.Kept(Path.GetFileName(p)) || !Directory.Exists(p) || Core.IsLink(p))
+            { ForgetInstall(p); continue; }
+            long z = await Task.Run(() => Core.SizeOf(p)), was;
+            if (z <= 0 || !lateSize.TryGetValue(p, out was) || was != z) { lateSize[p] = z; continue; }
+            if (!Core.Diverting || !Link.DivertActive || busy) break;
+            busy = true; string m;
+            try { m = await Link.AppMove(p); } finally { busy = false; }
+            if (m.StartsWith("1")) continue;
+            int n; lateFail.TryGetValue(p, out n);
+            if (m.StartsWith("2") && !m.Contains("驱动") && !m.Contains("内部含链接") && (lateFail[p] = n + 1) < 5) continue;
+            ForgetInstall(p);
+            if (m.StartsWith("0"))
+            {
+                if (Core.IsLink(p)) Balloon("安装位置已更改：" + Path.GetFileName(p), Core.InstallRoot, () => Explorer(p, false));
+                if (On("NavInstall") && w.IsVisible) InstallPage();
+            }
+            else Balloon("未能更改安装位置：" + Path.GetFileName(p), m.Substring(2), () => Open("NavGuard"));
+        }
+    }
+    async void SetDivert(bool on)
+    {
+        if (on && !Core.TargetOk(Core.InstallRoot)) { Say("请选择其他固定磁盘上的普通文件夹，剩余空间需超过 10 GB"); Settings(); return; }
+        if (on && !Link.Up && !await Link.Start()) { Say("需要管理员权限"); Settings(); return; }
+        Core.Diverting = on;
+        await SyncDivert();
+        if (on != Core.Diverting) return;
+        if (on && (!Link.Up || !Link.DivertActive))
+        {
+            Core.Diverting = false; Core.SaveSettings(); Say("无法启用，请检查安装目录和管理员权限"); Settings(); return;
+        }
+        Core.SaveSettings();
+        if (!on) foreach (var p in Core.Later()) ForgetInstall(p);
+        Say(on ? "已开启，新应用将安装到 " + Core.InstallRoot : "已关闭");
+    }
     // ---------- 垃圾清理 ----------
     int junkRun; string junkLast = "";
     async void JunkPage()
@@ -445,6 +533,9 @@ class Ui
         Sub("存储位置", save); if (Core.CacheRoot != "") page.Children.Add(Card(V(Folder("缓存目录", Core.CacheRoot, p => Core.CacheRoot = p), Folder("安装目录", Core.InstallRoot, p => Core.InstallRoot = p)), 3)); page.Children.Add(DriveList(r => { pick = r; save.IsEnabled = true; }));
         Sub(Core.SysName + "写入提醒"); int[] mb = { 200, 1024, 5120, 10240 }; page.Children.Add(Card(V(Opt("提醒范围", Seg("alert", new[] { "关闭", "仅新应用", "新应用与大量写入" }, Core.Alert, v => { Core.Alert = v; Core.SaveSettings(); })), Opt("写入量阈值", Seg("limit", new[] { "200 MB", "1 GB", "5 GB", "10 GB" }, Array.IndexOf(mb, Core.LimitMb), v => { Core.LimitMb = mb[v]; Core.SaveSettings(); })), Opt("全屏时静默", Sw("全屏时静默", Core.Quiet, v => { Core.Quiet = v; Core.SaveSettings(); }))), 3));
         var ig = Core.Ignored(); if (ig.Count > 0) { Sub("已忽略"); var s = new StackPanel(); foreach (var p0 in ig) { var p = p0; s.Children.Add(Opt(p, Btn("移除", "Btn", () => { Core.Ignore(p, false); Settings(); }))); } page.Children.Add(Card(s, 3)); }
+        Sub("应用安装"); var hint = T("仅处理系统盘 Program Files 下的新目录，需要管理员权限。关闭后已换盘的应用保留原状。", 11.5, Soft);
+        hint.Margin = new Thickness(12, 0, 12, 9);
+        page.Children.Add(Card(V(Opt("自动安装到其他磁盘", Sw("自动安装到其他磁盘", Core.Diverting, SetDivert)), hint), 3));
         Sub("常规"); page.Children.Add(Card(V(Opt("开机启动", Sw("开机启动", Core.AutoStart, v => Core.AutoStart = v)), Opt("关闭窗口后保留在托盘", Sw("关闭窗口后保留在托盘", Core.KeepTray, v => { Core.KeepTray = v; Core.SaveSettings(); }))), 3));
         Sub("更新"); page.Children.Add(Card(V(UpdateRow(), Opt("自动检查更新", Sw("自动检查更新", Core.AutoUpdate, v => { Core.AutoUpdate = v; Core.SaveSettings(); }))), 3));
         Sub("数据"); page.Children.Add(Card(Opt(Core.Dir, Btn("打开数据目录", "Btn", () => Explorer(Core.Dir, false))), 3));
@@ -479,8 +570,8 @@ class Ui
     void Balloon(string t, string s, Action click) { if (shot) return; onBalloon = click; File.AppendAllText(Path.Combine(Core.Dir, "monitor-log.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm　") + t + (s == "" ? "" : "　" + s) + "\r\n"); tray.ShowBalloonTip(8000, t, s == "" ? " " : s, WF.ToolTipIcon.None); }
     async void Open(string nav)
     {
-        rest++; bool was = w.IsVisible; w.Show(); if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Activate(); if (!Core.Configured && ask == null) await Setup(); var idx = Index(false); var n = F<RadioButton>(nav ?? "NavJunk");
-        if (n.IsChecked == true && (nav != null || !was)) { if (nav == "NavGuard") Guard(); else if (nav == null) JunkPage(); } else if (nav != null || !Navs.Any(On)) n.IsChecked = true; else if (!was) { if (On("NavJunk")) JunkPage(); else if (On("NavDisk")) Disk(2); else if (On("NavCache")) Cache(); else if (On("NavGuard")) Guard(); else if (On("NavSet")) Settings(); else if (On("NavInstall")) InstallPage(); else if (On("NavMem")) Memory(); }
+        rest++; bool was = w.IsVisible; w.Show(); if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Activate(); if (!Core.Configured && ask == null) await Setup(); var idx = Index(false); var n = F<RadioButton>(nav ?? "NavDisk");
+        if (n.IsChecked == true && (nav != null || !was)) { if (nav == "NavGuard") Guard(); else if (nav == null) Disk(2); } else if (nav != null || !Navs.Any(On)) n.IsChecked = true; else if (!was) { if (On("NavJunk")) JunkPage(); else if (On("NavDisk")) Disk(2); else if (On("NavCache")) Cache(); else if (On("NavGuard")) Guard(); else if (On("NavSet")) Settings(); else if (On("NavInstall")) InstallPage(); else if (On("NavMem")) Memory(); }
     }
     class Dark : WF.ProfessionalColorTable { static System.Drawing.Color C(int v) { return System.Drawing.Color.FromArgb(255, v >> 16 & 255, v >> 8 & 255, v & 255); } public override System.Drawing.Color ToolStripDropDownBackground { get { return C(0x1D2026); } } public override System.Drawing.Color MenuBorder { get { return C(0x3A3F49); } } public override System.Drawing.Color MenuItemBorder { get { return C(0x2F3540); } } public override System.Drawing.Color MenuItemSelected { get { return C(0x2F3540); } } public override System.Drawing.Color ImageMarginGradientBegin { get { return C(0x1D2026); } } public override System.Drawing.Color ImageMarginGradientMiddle { get { return C(0x1D2026); } } public override System.Drawing.Color ImageMarginGradientEnd { get { return C(0x1D2026); } } public override System.Drawing.Color SeparatorDark { get { return C(0x30343D); } } public override System.Drawing.Color SeparatorLight { get { return C(0x1D2026); } } }
     void StartTray(EventWaitHandle signal)
@@ -491,7 +582,7 @@ class Ui
             if (busy || ticking) return; ticking = true; tick++;
             try
             {
-                if (Core.Alert > 0) { var ins = await Task.Run(() => Core.NewInstallers()); if (ins.Count > 0 && Core.InstallRoot != "" && DateTime.Now > mute) { string f = ins[0]; Balloon("安装程序已启动：" + Path.GetFileName(f), "点击更改安装目录：" + Core.InstallRoot, async () => { Open("NavInstall"); if (await Ask("更改安装目录", "请先关闭当前安装程序，再重新启动。", "重新启动")) Install(f); }); } }
+                if (Core.Diverting) await DivertTick(); if (Core.Alert > 0 && !(Core.Diverting && Link.Up && Link.DivertActive)) { var ins = await Task.Run(() => Core.NewInstallers()); if (ins.Count > 0 && Core.InstallRoot != "" && DateTime.Now > mute) { string f = ins[0]; Balloon("安装程序已启动：" + Path.GetFileName(f), "点击更改安装目录：" + Core.InstallRoot, async () => { Open("NavInstall"); if (await Ask("更改安装目录", "请先关闭当前安装程序，再重新启动。", "重新启动")) Install(f); }); } }
                 bool live = Link.Up; if (tick % 5 == 0) { bool z = tick % 200 == 0; var hits = await Task.Run(() => Core.Watch(z)); if (!live) held.AddRange(hits.Select(h => new WriteAlert { Path = h.Path, New = true, Bytes = h.App ? 0 : 200L << 20 })); }
                 if (Core.AutoUpdate && tick % 28800 == 20) CheckUpdate(false);
                 if (live) held.AddRange(await Link.Writes((long)Core.LimitMb << 20)); if (held.Count > 0) await Deliver(); if (tick % 1200 == 10 && Core.Alert > 0 && new DriveInfo(Core.Sys).AvailableFreeSpace < 15L << 30) Balloon(Core.SysName + "空间不足 15 GB", "", () => Open("NavDisk"));

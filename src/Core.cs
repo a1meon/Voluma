@@ -69,12 +69,12 @@ public static partial class Core
         {
             if (l.StartsWith("cache=")) CacheRoot = l.Substring(6);
             if (l.StartsWith("install=")) InstallRoot = l.Substring(8);
-            if (l == "builtin=0") builtin = false; int v; if (l.StartsWith("alert=") && int.TryParse(l.Substring(6), out v)) Alert = v; if (l.StartsWith("limit=") && int.TryParse(l.Substring(6), out v) && v > 0) LimitMb = v; if (l == "quiet=0") Quiet = false; if (l == "tray=0") KeepTray = false; if (l == "update=0") AutoUpdate = false;
+            if (l == "builtin=0") builtin = false; int v; if (l.StartsWith("alert=") && int.TryParse(l.Substring(6), out v)) Alert = v; if (l.StartsWith("limit=") && int.TryParse(l.Substring(6), out v) && v > 0) LimitMb = v; if (l == "quiet=0") Quiet = false; if (l == "tray=0") KeepTray = false; if (l == "update=0") AutoUpdate = false; if (l == "divert=1") Diverting = true;
             if (l.StartsWith("approots="))  AppRoots = l.Substring(9).Split('|');
         }
     }
     public static void SaveSettings()
-    { Configured = true; File.WriteAllLines(SettingsFile, new[] { "cache=" + CacheRoot, "install=" + InstallRoot, "approots=" + string.Join("|", AppRoots), "alert=" + Alert, "limit=" + LimitMb, "quiet=" + (Quiet ? 1 : 0), "tray=" + (KeepTray ? 1 : 0), "update=" + (AutoUpdate ? 1 : 0) }.Concat(builtin ? new string[0] : new[] { "builtin=0" }), Encoding.UTF8); }
+    { Configured = true; File.WriteAllLines(SettingsFile, new[] { "cache=" + CacheRoot, "install=" + InstallRoot, "approots=" + string.Join("|", AppRoots), "alert=" + Alert, "limit=" + LimitMb, "quiet=" + (Quiet ? 1 : 0), "tray=" + (KeepTray ? 1 : 0), "update=" + (AutoUpdate ? 1 : 0), "divert=" + (Diverting ? 1 : 0) }.Concat(builtin ? new string[0] : new[] { "builtin=0" }), Encoding.UTF8); }
 
     public static List<Rule> Rules() { return Load("rules.tsv"); }
     /// 内置规则加上用户自己的规则；同一位置以用户的为准。
@@ -160,7 +160,7 @@ public static partial class Core
     }
     static long Free(string p) { return new DriveInfo(System.IO.Path.GetPathRoot(p)).AvailableFreeSpace; }
 
-    public static string Move(Rule r)
+    public static string Move(Rule r, bool automatic = false)
     {
         if (IsPackaged()) throw new InvalidOperationException("当前环境会重定向 AppData，请直接双击运行本程序");
         string src = r.Path, dst = r.Dst ?? TargetFor(src), old = src + Suffix;
@@ -168,12 +168,15 @@ public static partial class Core
         if (IsLink(src)) return "已迁移"; NeedTarget(dst);
         var run = Using(r); if (run.Count > 0) throw new LockedException(run); run = Holders(src); if (run.Count > 0) throw new LockedException(run);
         if (Directory.Exists(L(old))) throw new IOException("上次残留 " + old + "，请先检查");
-        if (Directory.Exists(L(dst)) && Directory.EnumerateFileSystemEntries(L(dst)).Any()) throw new IOException("目标已有内容 " + dst);
+        if (automatic && (!r.App || !IsAppPath(src) || Kept(System.IO.Path.GetFileName(src)) || !TargetOk(InstallRoot)))
+            throw new InvalidOperationException("安装目录不可用或不在自动换盘范围内");
+        if (!automatic && Directory.Exists(L(dst)) && Directory.EnumerateFileSystemEntries(L(dst)).Any()) throw new IOException("目标已有内容 " + dst);
         if (r.App) { string why = AppBlock(src); if (why != null) throw new InvalidOperationException(why); }
         var links = new List<string>(); long size = Scan(src, links).Values.Where(v => v > 0).Sum();
         if (links.Count > 0) throw new IOException("内部含链接，未迁移：" + links[0]);
         if (Free(dst) - size < KeepFree) throw new IOException("目标盘空间不足（需保留 10 GB）");
-        Directory.CreateDirectory(dst);
+        if (automatic) dst = Divert.Reserve(src, InstallRoot, System.IO.Path.GetFileName(src));
+        else Directory.CreateDirectory(dst);
         bool renamed = false, linked = false;
         try
         {
@@ -202,11 +205,25 @@ public static partial class Core
         if (IsPackaged()) throw new InvalidOperationException("请直接双击运行本程序");
         string dst, src = r.Path, tmp = src + Suffix; var m = Moved();
         if (!IsLink(src) || !m.TryGetValue(src, out dst)) return "未迁移";
+        if (Directory.Exists(tmp) || File.Exists(tmp) || IsLink(tmp)) throw new IOException("还原临时目录已存在，请先检查");
+        if (r.App)
+        {
+            if (!IsAppPath(src) || !Divert.PointsTo(src, dst)) throw new IOException("安装链接已改变，请先检查");
+            var links = new List<string>(); Scan(dst, links);
+            if (links.Count > 0) throw new IOException("应用目录含内部链接，未还原");
+        }
         var run = Using(r); if (run.Count > 0) throw new LockedException(run); run = Holders(dst); if (run.Count > 0) throw new LockedException(run);
         long size = SizeOf(dst);
         if (Free(src) - size < (2L << 30)) throw new IOException(SysName + "空间不足，无法还原");
         try { Copy(dst, tmp, r.App); Same(dst, tmp); } catch { DeleteTree(tmp); throw; }
-        Directory.Delete(src, false); Directory.Move(tmp, src);
+        if (r.App && !Divert.PointsTo(src, dst)) throw new IOException("安装链接已改变，已保留副本");
+        Directory.Delete(src, false);
+        try { Directory.Move(tmp, src); }
+        catch
+        {
+            if (r.App && !Directory.Exists(src)) Divert.Reconnect(src, dst);
+            throw;
+        }
         m.Remove(src); SaveMoved(m); DeleteTree(dst);
         return "已还原 " + Gb(size);
     }
