@@ -1,0 +1,31 @@
+# 名称	原位置	运行中则不能搬的程序(逗号分隔)
+剪映-缓存	%LOCALAPPDATA%\JianyingPro\User Data\Cache	JianyingPro
+剪映-日志	%LOCALAPPDATA%\JianyingPro\User Data\Log	JianyingPro
+剪映-AI组件	%LOCALAPPDATA%\JianyingPro\User Data\ComponentStore	JianyingPro
+PotPlayer-语音识别引擎	%APPDATA%\PotPlayerMini64\Engine	PotPlayerMini64,PotPlayer64,faster-whisper-xxl
+直播伴侣-资源缓存	%APPDATA%\webcast_mate\gecko_cache	webcast_mate,直播伴侣
+直播伴侣-礼物素材	%APPDATA%\webcast_mate\gift	webcast_mate,直播伴侣
+直播伴侣-互动插件	%APPDATA%\webcast_mate\interact-plugins	webcast_mate,直播伴侣
+uv-缓存	%LOCALAPPDATA%\uv\cache	uv
+pnpm-仓库	%LOCALAPPDATA%\pnpm\store	pnpm
+npm-缓存	%LOCALAPPDATA%\npm-cache	npm
+JetBrains-缓存和索引	%LOCALAPPDATA%\JetBrains	idea64,pycharm64,webstorm64,datagrip64,jetbrains-toolbox
+Unity-缓存	%LOCALAPPDATA%\Unity\cache	Unity,Unity Hub
+团结引擎-缓存	%LOCALAPPDATA%\Tuanjie\cache	Tuanjie,Tuanjie Hub
+网易云音乐-缓存	%LOCALAPPDATA%\NetEase\CloudMusic\Cache	cloudmusic
+Playwright-浏览器	%LOCALAPPDATA%\ms-playwright	playwright
+AdsPower-浏览器内核	%APPDATA%\adspower_global\cwd_global	AdsPower Global,SunBrowser
+Electron-下载缓存	%LOCALAPPDATA%\electron	electron
+更新包-直播伴侣	%LOCALAPPDATA%\webcast_mate-updater	webcast_mate,直播伴侣
+更新包-AdsPower	%LOCALAPPDATA%\adspower_global-updater	AdsPower Global
+飞书-应用数据	%APPDATA%\LarkShell\aha	Feishu
+Chrome-缓存	%LOCALAPPDATA%\Google\Chrome\User Data\Default\Cache	chrome
+Edge-缓存	%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\Cache	msedge
+Adobe-媒体缓存	%APPDATA%\Adobe\Common\Media Cache Files	Adobe Premiere Pro,AfterFX,Adobe Media Encoder,Adobe Audition
+Discord-缓存	%APPDATA%\discord\Cache	Discord
+Spotify-缓存	%LOCALAPPDATA%\Spotify\Storage	Spotify
+QQ 音乐-缓存	%APPDATA%\Tencent\QQMusic\QQMusicCache	QQMusic
+Steam-网页缓存	%LOCALAPPDATA%\Steam\htmlcache	steam
+Unreal-派生数据缓存	%LOCALAPPDATA%\UnrealEngine\Common\DerivedDataCache	UnrealEditor
+VS Code-缓存	%APPDATA%\Code\CachedData	Code
+Slack-缓存	%APPDATA%\Slack\Cache	slack

@@ -1,0 +1,39 @@
+# 路径重定向
+# 名称	原位置	运行中则不处理的程序	目标(可省略；{I}=软件安装目录)
+用户级软件安装目录	%LOCALAPPDATA%\Programs		{D}\UserPrograms
+Maven	%USERPROFILE%\.m2	idea64,mvn
+Gradle	%USERPROFILE%\.gradle	idea64
+Ivy	%USERPROFILE%\.ivy2	idea64
+SBT	%USERPROFILE%\.sbt	idea64
+NuGet包	%USERPROFILE%\.nuget	devenv
+NuGet缓存	%LOCALAPPDATA%\NuGet	devenv
+Rust-cargo	%USERPROFILE%\.cargo	cargo
+Rust-工具链	%USERPROFILE%\.rustup	rustup
+Go-模块	%USERPROFILE%\go	go
+Go-编译缓存	%LOCALAPPDATA%\go-build	go
+Conda	%USERPROFILE%\.conda	conda
+Conda-包	%LOCALAPPDATA%\conda	conda
+Yarn	%LOCALAPPDATA%\Yarn	yarn
+npm旧缓存	%APPDATA%\npm-cache	
+npm全局包	%APPDATA%\npm	
+pip缓存	%LOCALAPPDATA%\pip	pip
+Python用户包	%APPDATA%\Python	
+Python虚拟环境	%USERPROFILE%\.virtualenvs	pycharm64
+Deno	%LOCALAPPDATA%\deno	deno
+Flutter-pub	%LOCALAPPDATA%\Pub	dart,flutter
+vcpkg	%LOCALAPPDATA%\vcpkg	vcpkg
+node-gyp	%LOCALAPPDATA%\node-gyp	
+electron-builder	%LOCALAPPDATA%\electron-builder	
+Cypress	%LOCALAPPDATA%\Cypress	Cypress
+Puppeteer	%USERPROFILE%\.cache\puppeteer	
+HuggingFace	%USERPROFILE%\.cache\huggingface	
+Torch	%USERPROFILE%\.cache\torch	
+ModelScope	%USERPROFILE%\.cache\modelscope	
+Ollama模型	%USERPROFILE%\.ollama	ollama,ollama app
+LM Studio模型	%USERPROFILE%\.lmstudio	LM Studio
+WebDriver	%USERPROFILE%\.wdm	
+Android SDK	%LOCALAPPDATA%\Android	studio64,adb,emulator
+Android 模拟器	%USERPROFILE%\.android	studio64,adb,emulator
+VS Code扩展	%USERPROFILE%\.vscode\extensions	Code
+Cursor扩展	%USERPROFILE%\.cursor\extensions	Cursor
+Trae扩展	%USERPROFILE%\.trae\extensions	Trae

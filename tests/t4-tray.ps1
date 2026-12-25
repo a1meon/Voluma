@@ -1,0 +1,4 @@
+﻿# 托盘常驻时的占用
+. D:\Voluma\tests\ui.ps1; function Mem($t){ "$t " + ((Get-Process Voluma | % { "专用 $([int]($_.PrivateMemorySize64/1MB)) MB / 物理 $([int]($_.WorkingSet64/1MB)) MB" }) -join '；') }
+$p=Get-Process Voluma | ? { $_.MainWindowHandle -ne 0 } | select -First 1; Attach $p.Id; Mem '窗口打开'; Hit '^关闭$'; Start-Sleep 68; Mem '托盘'; $c1=(Get-Process Voluma | % { $_.TotalProcessorTime.TotalMilliseconds } | measure -Sum).Sum; Start-Sleep 15; $c2=(Get-Process Voluma | % { $_.TotalProcessorTime.TotalMilliseconds } | measure -Sum).Sum; "托盘 CPU $([math]::Round(($c2-$c1)/15000*100,2))%（单核）"
+$t=[Diagnostics.Stopwatch]::StartNew(); Start-Process D:\Voluma\Voluma.exe; Attach $p.Id; Check '重新打开后显示内容' (Wait-Text '个文件　·' 15); "重新打开 $($t.ElapsedMilliseconds) ms"; Check '索引恢复' (Wait-Text '个对象　·　实时' 15); "索引恢复 $($t.ElapsedMilliseconds) ms"; 'TRAYDONE'

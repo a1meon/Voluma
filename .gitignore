@@ -1,0 +1,10 @@
+# 本机数据与个人识别条目
+/data/
+/src-1.0/
+# 编译产物
+*.exe
+/dist/*.zip
+# 测试数据与结果
+/tests/*/
+/tests/*.txt
+/tests/*.log

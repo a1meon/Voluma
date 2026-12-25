@@ -1,0 +1,152 @@
+# 位置 | 名称 | 分类 | 说明 | 标签。~ 用户目录，%SYS% 系统盘，?: 任意盘，* 通配，@ 按文件夹名匹配，+ 继续展开
+%SYS%\Users	+	用户文件
+%SYS%\Users\Public	公用文件夹	用户文件	共享文件
+%SYS%\Users\Default	默认用户配置	系统	系统配置模板	请勿删除
+~	+	应用数据
+~\AppData	+	应用数据
+~\AppData\Local|~\AppData\Roaming|~\AppData\LocalLow|%SYS%\ProgramData|?:\ProgramData	+	应用数据
+%SYS%\Program Files|%SYS%\Program Files (x86)|?:\Program Files|?:\Program Files (x86)|?:\UserPrograms	+	应用程序
+%SYS%\Windows	Windows	系统	操作系统	请勿删除
+%SYS%\Windows.old	旧版 Windows	系统	系统升级备份	可清理
+%SYS%\hiberfil.sys	休眠文件	系统	hiberfil.sys	请勿删除
+?:\pagefile.sys|?:\swapfile.sys	虚拟内存	系统	页面文件	请勿删除
+%SYS%\$WinREAgent|%SYS%\Recovery|%SYS%\$GetCurrent	系统恢复环境	系统	恢复与更新组件	请勿删除
+?:\$RECYCLE.BIN	回收站	用户文件	已删除文件	可清理
+?:\System Volume Information	系统还原点	系统	还原点与索引	请勿删除
+?:\WindowsApps|%SYS%\Program Files\WindowsApps	Microsoft Store 应用	应用程序	应用程序包
+?:\WpSystem	Microsoft Store 应用数据	应用数据	应用数据与存档	应用管理
+?:\WUDownloadCache|?:\DeliveryOptimization	Windows 更新缓存	系统	更新包	可重建
+%SYS%\XboxGames	Xbox 游戏	游戏	游戏本体
+~\Documents	文档	用户文件	用户目录
+~\Desktop	桌面	用户文件	用户目录
+~\Pictures	图片	用户文件	用户目录
+~\Videos	视频	用户文件	用户目录
+~\Music	音乐	用户文件	用户目录
+~\Downloads|?:\QuarkDownload|?:\迅雷下载	下载	用户文件	用户目录
+?:\BaiduNetdiskDownload	百度网盘下载	用户文件	安装包 · 插件 · 素材
+?:\WeGameApps	WeGame 游戏	游戏	游戏本体
+?:\FFOutput	格式工厂输出	用户文件	转码音视频
+?:\360RecycleBin|?:\360MoveData|?:\360Downloads	360 数据	应用数据	回收区与迁移数据	待确认
+~\.codex|~\AppData\Local\OpenAI	ChatGPT / Codex	应用数据	会话记录 · 运行环境 · 更新包	应用管理
+~\.claude	Claude	应用数据	会话记录与配置	应用管理
+~\.m2|~\.gradle|~\.nuget|~\.cargo|~\.bun|~\.pnpm|~\.npminstall_tarball|~\.wdm|~\.openjfx	开发依赖包	开发与 AI	Maven · npm · Python	可重建
+~\.vscode|~\.cursor|~\.trae|~\.lingma|~\.comate-engine	编辑器扩展	开发与 AI	VS Code · Cursor · Trae	应用管理
+~\.virtualenvs	Python 虚拟环境	开发与 AI	项目运行环境	应用管理
+%SYS%\Program Files (x86)\Windows Kits|%SYS%\Program Files*\Microsoft SDKs|%SYS%\Program Files*\Reference Assemblies|%SYS%\Program Files*\dotnet	Windows SDK	开发与 AI	编译组件	需卸载
+%SYS%\Program Files (x86)\Microsoft	Microsoft Edge	应用程序	浏览器与 WebView2	请勿删除
+%SYS%\Program Files\Common Files|%SYS%\Program Files (x86)\Common Files	共享组件	应用程序	主要为 Adobe 组件	请勿删除
+%SYS%\Program Files\Adobe	Adobe 插件	应用程序	Premiere Pro · After Effects
+%SYS%\Program Files*\Eclipse Adoptium	Java 运行环境	开发与 AI	JDK / JRE	需卸载
+%SYS%\Program Files\WSL	WSL	开发与 AI	Linux 子系统	需卸载
+%SYS%\ProgramData\Package Cache|%SYS%\ProgramData\Microsoft	系统组件	系统	安装缓存与运行库	请勿删除
+@Tencent|ByteDance|Google|Programs	+	
+@JianyingPro	剪映		程序 · 草稿 · 缓存
+@LarkShell|Feishu	飞书		聊天文件 · 文档缓存	应用管理
+@Blackmagic Design	DaVinci Resolve		调色剪辑
+@kingsoft	WPS Office		程序 · 插件 · 账号数据
+@JetBrains	JetBrains		IntelliJ IDEA · PyCharm
+@xwechat|WeChat|Weixin	微信		程序 · 小程序 · 插件
+@BorisFX|Red Giant	视频特效插件		BorisFX · Red Giant
+@NVIDIA|NVIDIA Corporation	NVIDIA		驱动组件与着色器缓存	应用管理
+@UnrealEngine|Epic Games|EpicGamesLauncher|Epic	Epic / Unreal 数据		配置 · 缓存 · 组件	应用管理
+@Adobe	Adobe 数据		配置 · 滤镜 · 镜头数据
+@Code|Trae|Cursor|Lingma	代码编辑器		VS Code · Cursor · Trae
+@LGHUB	罗技 G HUB		外设驱动
+@ASUS	华硕主板工具		灯光与硬件控制
+@Microsoft	Microsoft 应用数据		Edge · OneDrive · Office	应用管理
+@Packages	Microsoft Store 应用数据		配置与缓存	应用管理
+@Quark	夸克		浏览器与网盘
+@QQBrowser	QQ 浏览器		浏览器
+@QQNT|QQ|QQEX	QQ		即时通讯
+@WeMeet	腾讯会议		视频会议
+@WeGame	WeGame		游戏平台
+@QQMusic	QQ 音乐		音乐播放器
+@androws_sdk	腾讯小程序组件		运行环境
+@Chrome	Google Chrome		浏览器
+@Doubao	豆包		AI 助手
+@ByteDance|douyin|douyin-plugins|douyin_streaming_video	抖音		程序与缓存
+@webcast_mate|webcast_mate-updater	直播伴侣		程序 · 礼物素材 · 缓存
+@duowan|YY	多玩 / YY		直播与语音
+@baidu|baidunetdisk|BaiduNetdisk	百度网盘		网盘客户端
+@NetEase	网易软件		网易云音乐 · UU 远程
+@CloudMusic	网易云音乐		歌曲缓存
+@IQIYI Video	爱奇艺		视频播放器
+@miHoYo	米哈游		游戏缓存
+@.minecraft	Minecraft 数据	游戏	游戏版本 · 存档 · 资源	待确认
+@Steam	Steam		网页缓存与配置
+@Discord	Discord		语音聊天
+@Postman	Postman		API 调试
+@MySQL	MySQL	开发与 AI	数据库与安装包	待确认
+@Docker	Docker	开发与 AI	容器平台
+@ACLOS	ACLOS		WeGame 游戏助手数据	待确认
+@Claude-Data|Claude-3p|Claude	Claude		数据与组件	应用管理
+@app_shell_cache_2079	更新包残留		来源未确认	待确认
+@WorkBuddy|WorkBuddyExtension	WorkBuddy		AI 办公助手
+@obs-studio	OBS Studio		录屏与直播
+@PotPlayerMini64|DAUM	PotPlayer		播放器 · 语音识别引擎
+@uv|npm|npm-cache|pnpm|Python|pip|electron|electron-builder|node-gyp|ms-playwright|python	开发依赖包	开发与 AI	Maven · npm · Python	可重建
+@Android	Android SDK	开发与 AI	开发套件与模拟器	用户数据
+@DangXiao	实时字幕		语音识别模型
+@adspower_global|AdsPower Global|adspower_global-updater|.ADSPOWER_GLOBAL	AdsPower		指纹浏览器
+@Unity|Tuanjie	Unity / 团结引擎	开发与 AI	游戏引擎	应用管理
+@ifonts_client|iFontsClient	iFonts		字体管理
+@Topaz Labs LLC	Topaz Labs		AI 画质增强
+@CD Projekt Red	REDlauncher	游戏	游戏启动器
+@WindowsPowerShell|Windows Defender|Windows Defender Advanced Threat Protection	Windows 组件	系统	系统组件	请勿删除
+@FormatFactory	格式工厂		音视频转码
+@LosslessCut-win-x64	LosslessCut		视频无损剪切
+@@onlookstudio	Onlook		网页设计
+?:\Games|?:\Game|?:\游戏|?:\Software|?:\Apps|?:\软件|?:\应用|?:\Programs	+	应用程序
+?:\Riot Games	Riot Games	游戏	游戏本体	
+?:\Battle.net|?:\Blizzard	战网	游戏	游戏平台	
+?:\Ubisoft|?:\Ubisoft Game Launcher	Ubisoft Connect	游戏	游戏平台与游戏本体	
+?:\miHoYo*|?:\HoYoPlay	米哈游	游戏	游戏本体	
+?:\OneDriveTemp	OneDrive 临时文件	系统	同步缓存	可重建
+~\OneDrive*	OneDrive	用户文件	云同步文件	
+~\Dropbox	Dropbox	用户文件	云同步文件	
+~\.android	Android 模拟器	开发与 AI	虚拟设备	可重建
+~\.ollama|~\.lmstudio	本地大模型	开发与 AI	Ollama · LM Studio	用户数据
+~\.conda|~\anaconda3|~\miniconda3|?:\anaconda3|?:\miniconda3|?:\Anaconda|%SYS%\ProgramData\anaconda3|%SYS%\ProgramData\miniconda3	Conda	开发与 AI	Python 发行版	需卸载
+~\.rustup|~\go|~\.deno|~\.yarn|~\.npm|~\.sbt|~\.ivy2|~\vcpkg	开发依赖包	开发与 AI	Rust · Go · Node	可重建
+~\source	Visual Studio 项目	开发与 AI	源代码	用户数据
+%SYS%\inetpub	IIS	系统	Web 服务器	请勿删除
+%SYS%\PerfLogs|%SYS%\MSOCache|%SYS%\Config.Msi|%SYS%\$SysReset|%SYS%\$Windows.~BT|%SYS%\$Windows.~WS|%SYS%\ESD	Windows 安装与更新文件	系统	更新组件	请勿删除
+%SYS%\Intel|%SYS%\AMD|%SYS%\NVIDIA|%SYS%\Drivers|%SYS%\SWSetup|%SYS%\dell|%SYS%\eSupport	驱动安装包	系统	硬件驱动	待确认
+@Mozilla|Firefox	Firefox		浏览器	
+@BraveSoftware	Brave		浏览器	
+@Opera Software	Opera		浏览器	
+@Vivaldi	Vivaldi		浏览器	
+@360Chrome|360ChromeX|360se6|360Safe	360 浏览器与安全		浏览器 · 安全软件	
+@Spotify	Spotify		音乐播放器	
+@Apple Computer|Apple	Apple 应用数据		iTunes · 设备备份	待确认
+@Slack	Slack		团队协作	
+@Zoom	Zoom		视频会议	
+@Telegram Desktop	Telegram		聊天文件与缓存	
+@WhatsApp	WhatsApp		即时通讯	
+@DingTalk|DingTalk_*	钉钉		聊天文件与缓存	
+@WXWork	企业微信		聊天文件与缓存	
+@TeamViewer	TeamViewer		远程控制	
+@ToDesk	ToDesk		远程控制	
+@Notion	Notion		笔记	
+@obsidian	Obsidian		笔记	
+@Figma	Figma		界面设计	
+@Autodesk	Autodesk		三维与工程设计	
+@SOLIDWORKS	SOLIDWORKS		工程设计	
+@Blender Foundation	Blender		三维制作	
+@Maxon	Maxon		Cinema 4D · Redshift	
+@Unity Hub|UnityHub	Unity Hub	开发与 AI	游戏引擎	
+@Docker Desktop	Docker	开发与 AI	容器平台	
+@GitHubDesktop|GitHub Desktop	GitHub Desktop	开发与 AI	版本管理	
+@Ollama	Ollama	开发与 AI	本地大模型	
+@LM Studio	LM Studio	开发与 AI	本地大模型	
+@CrashDumps	崩溃转储		诊断文件	可清理
+@D3DSCache	DirectX 着色器缓存		图形缓存	可重建
+@EA Games|Electronic Arts|EA Desktop	EA	游戏	游戏平台	
+@Rockstar Games	Rockstar Games	游戏	游戏平台	
+@Roblox	Roblox	游戏	游戏平台	
+@Riot Games	Riot Games	游戏	游戏平台	
+@NetEase Games|MuMu*	网易游戏	游戏	游戏与模拟器	
+@LDPlayer*|leidian	雷电模拟器	游戏	安卓模拟器	
+~\.cache	工具缓存	应用数据	命令行工具与模型缓存	可重建
+~\AppData\Local\Temp|%SYS%\Windows\Temp|?:\Temp|?:\tmp	临时文件	应用数据	系统与应用临时目录	待确认
+?:\$Recycle.Bin	回收站	用户文件	已删除的文件	可清理

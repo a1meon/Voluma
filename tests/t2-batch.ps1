@@ -1,0 +1,10 @@
+﻿# 一键迁移 + 强制退出：全部用自己造的目录和程序
+. D:\Voluma\tests\ui.ps1; $t='D:\Voluma\tests\batch'; if(Test-Path $t){ throw '残留' }; foreach($n in 'one','two','busy','data'){ New-Item -ItemType Directory "$t\src\$n" -Force | Out-Null }; New-Item -ItemType Directory "$t\d" | Out-Null
+foreach($n in 'one','two','busy'){ $f=[IO.File]::Create("$t\src\$n\big.bin"); $f.SetLength(30MB); $f.Close() }; Copy-Item $cli "$t\DummyApp.exe"
+Set-Content "$t\d\settings.txt" 'builtin=0',"cache=$t\cache","install=$t\apps",'alert=0' -Encoding UTF8; [IO.File]::WriteAllText("$t\d\rules.tsv","甲-缓存`t$t\src\one`t`r`n乙-缓存`t$t\src\two`t`r`n丙-缓存`t$t\src\busy`tDummyApp`r`n")
+$d=Start-Process "$t\DummyApp.exe" "sleep $t\src\busy\lock.bin" -PassThru -WindowStyle Hidden; Start-Sleep -m 500; Check '能查出谁占用了目录' ((& $cli holders "$t\src\busy") -contains 'DummyApp')
+$p=Start-Process D:\Voluma\Voluma.exe "--data $t\d" -PassThru; Attach $p.Id; Hit '^缓存迁移$'; $sw=[Diagnostics.Stopwatch]::StartNew(); $null=Wait-Text '^选择 丙'; "列表出现 $($sw.ElapsedMilliseconds) ms"; Check '列出 3 项且标出运行中' ((Wait-Text '^选择 丙') -and (Wait-Text '^运行中$' 3)); if(-not (Wait-Text '^选择 丙' 1)){ '页面内容：' + (((El) | % { $_.Cached.Name } | ? { $_ } | select -First 40) -join ' | ') }; $w=(El) | ? { $_.Cached.Name -match '^迁移 ' }; Check '只有测试目录，没有真实目录' (@($w).Count -eq 3)
+if(@($w).Count -eq 3){ Hit '^一键迁移$'; Hit '^强制退出并迁移 丙'; Press (Id 'AskYes') '开始迁移'; Check '显示完成' (Wait-Text '^已迁移 3 项' 25) }
+$d.Refresh(); Check '占用程序已退出' $d.HasExited; foreach($n in 'one','two','busy'){ Check "$n 已迁移且可读" (((Get-Item "$t\src\$n").Attributes -band 1024) -and (Get-Item "$t\src\$n\big.bin").Length -eq 30MB) }
+$d=Start-Process "$t\DummyApp.exe" 'sleep' -PassThru -WindowStyle Hidden; Find 'DummyApp.exe'; Hit '^DummyApp.exe，'; Check '搜索结果显示运行中' (Wait-Text '^运行中　1 个进程' 5); Hit '^强制退出$'; Press (Id 'AskYes') '确认'; Start-Sleep 5; $d.Refresh(); Check '详情面板强制退出' $d.HasExited
+if(Test-Path "$t\d\error-log.txt"){ gc "$t\d\error-log.txt" -TotalCount 5 }; Stop-Process -Id $p.Id -Force; if(-not $d.HasExited){ $d.Kill() }; foreach($n in 'one','two','busy'){ cmd /c rd "$t\src\$n" }; Start-Sleep 1; cmd /c rd /s /q $t
