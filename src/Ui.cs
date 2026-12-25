@@ -51,7 +51,7 @@ class Ui
     static DockPanel Line(UIElement main, params UIElement[] right) { var d = new DockPanel(); foreach (var r in right.Reverse()) { DockPanel.SetDock(r, Dock.Right); d.Children.Add(r); } d.Children.Add(main); return d; }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
-    static readonly string[] Navs = { "NavDisk", "NavCache", "NavGuard", "NavInstall", "NavSet" };
+    static readonly string[] Navs = { "NavJunk", "NavDisk", "NavCache", "NavGuard", "NavInstall", "NavMem", "NavSet" };
     Ui(bool shot)
     {
         this.shot = shot; using (var s = typeof(Ui).Assembly.GetManifestResourceStream("Ui.xaml")) w = (Window)XamlReader.Load(s); Treemap.Motion = Motion = !shot && SystemParameters.ClientAreaAnimation;
@@ -61,7 +61,7 @@ class Ui
         w.StateChanged += (s, e) => { bool m = w.WindowState == WindowState.Maximized; F<Grid>("Frame").Margin = m ? new Thickness(SystemParameters.WindowResizeBorderThickness.Left + 4) : new Thickness(0); F<Button>("CapMax").Content = m ? "\uE923" : "\uE922"; };
         w.SizeChanged += (s, e) => F<ColumnDefinition>("SideCol").Width = new GridLength(w.ActualWidth < 1140 ? 0 : 268);
         toastTimer.Tick += (s, e) => { toastTimer.Stop(); if (!busy) Out(F<Border>("Toast"), 10); };
-        foreach (var n in Navs) { string k = n; F<RadioButton>(n).Checked += (s, e) => { Slide(); if (k != "NavDisk") { quiet = true; F<TextBox>("Find").Text = ""; quiet = false; } Show(k == "NavDisk"); if (k == "NavDisk") Disk(2); else if (k == "NavCache") Cache(); else if (k == "NavGuard") Guard(); else if (k == "NavInstall") InstallPage(); else Settings(); }; }
+        foreach (var n in Navs) { string k = n; F<RadioButton>(n).Checked += (s, e) => { Slide(); if (k != "NavDisk") { quiet = true; F<TextBox>("Find").Text = ""; quiet = false; } Show(k == "NavDisk"); if (k == "NavDisk") Disk(2); else if (k == "NavJunk") JunkPage(); else if (k == "NavCache") Cache(); else if (k == "NavGuard") Guard(); else if (k == "NavInstall") InstallPage(); else if (k == "NavMem") Memory(); else Settings(); }; }
         F<Button>("ScanBtn").Click += (s, e) => Scan(drive); F<Button>("IndexBtn").Click += async (s, e) => { await Index(true); };
         table.SizeChanged += (s, e) => Fit(); table.SelectionChanged += (s, e) => Picked(); table.MouseDoubleClick += (s, e) => { if (Up<ListViewItem>(e.OriginalSource as DependencyObject) != null) Go(table.SelectedItem as Row); };
         table.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((s, e) => { var h = e.OriginalSource as GridViewColumnHeader; if (h == null || h.Tag == null) return; string k = (string)h.Tag; if (finding) { if (k != "Name" && k != "Size" && k != "Date") return; if (k == fsort) fdesc = !fdesc; else { fsort = k; fdesc = k != "Name"; } Find_(); return; } if (k == sort) desc = !desc; else { sort = k; desc = k == "Size" || k == "Files" || k == "Date"; } Sort(); }));
@@ -372,6 +372,59 @@ class Ui
         if (!await Ask("安装 " + Path.GetFileName(f), p[0] == null ? "无法预设安装目录，需手动选择：\n" + Core.InstallRoot : "安装目录：\n" + Core.InstallRoot, "开始安装")) return; try { Core.Launched.Add(f); Process.Start(new ProcessStartInfo(p[1], p[2]) { UseShellExecute = true }); } catch (Exception e) { Say("启动失败：" + e.Message); }
     }
 
+    // ---------- 垃圾清理 ----------
+    int junkRun; string junkLast = "";
+    async void JunkPage()
+    {
+        int run = ++junkRun; Head("垃圾清理"); var sum = T("正在扫描", 26, bold: true); var sub = T(junkLast, 12, Soft); sub.Margin = new Thickness(0, 2, 0, 0); var picks = new Dictionary<JunkItem, CheckBox>(); Button go = null; go = Btn("一键清理", "Primary", () => CleanJunk(picks.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToList())); go.IsEnabled = false; go.Padding = new Thickness(20, 8, 20, 8); var again = Btn("重新扫描", "Btn", JunkPage); again.Margin = new Thickness(0, 0, 8, 0); again.IsEnabled = false; page.Children.Add(Card(Line(V(sum, sub), again, go), 18));
+        List<JunkItem> all; try { var mine = Task.Run(() => Junk.Scan()); if (!Link.Up && !Link.Refused) for (int i = 0; i < 40 && !Link.Up && !Link.Refused; i++) await Task.Delay(100); all = Link.Up ? await Link.JunkAdmin() : new List<JunkItem>(); all.AddRange(await mine); } catch (Exception e) { if (run == junkRun) { sum.Text = "扫描未完成"; sub.Text = e.InnerException == null ? e.Message : e.InnerException.Message; again.IsEnabled = true; } return; }
+        if (run != junkRun || !On("NavJunk") || !page.IsAncestorOf(sum)) return; again.IsEnabled = true; all = all.Where(i => i.Size >= 1 << 20).OrderByDescending(i => i.Size).ToList();
+        Action tally = () => { var on = picks.Where(x => x.Value.IsChecked == true).Select(x => x.Key).ToList(); sum.Text = Fmt.Size(on.Sum(i => i.Size)); sub.Text = "已选 " + on.Count + " 项　·　共发现 " + Fmt.Size(all.Sum(i => i.Size)) + junkLast; go.IsEnabled = on.Count > 0; };
+        foreach (var g in all.GroupBy(i => i.Id.StartsWith("web:")).OrderBy(g => g.Key))
+        {
+            Sub(g.Key ? "应用缓存" : "系统与临时文件"); var s = new StackPanel(); page.Children.Add(Card(s, 3));
+            foreach (var i0 in g)
+            {
+                var i = i0; string name = Nice(i.Name); var c = new CheckBox { Style = (Style)w.FindResource("Check"), IsChecked = i.On, IsEnabled = !i.Busy }; AutomationProperties.SetName(c, "选择 " + name); c.Checked += (x, e) => tally(); c.Unchecked += (x, e) => tally(); if (!i.Busy) picks[i] = c;
+                var p = T(i.Id == "bin" ? "全部磁盘" : i.Path, 11.5, Soft); p.TextWrapping = TextWrapping.NoWrap; p.TextTrimming = TextTrimming.CharacterEllipsis; var st = T(i.Busy ? "使用中" : i.Id == "temp" || i.Id == "systemp" || i.Id == "update" ? "7 天以上未使用" : "", 12, i.Busy ? "#E3B25A" : Soft); st.VerticalAlignment = VerticalAlignment.Center; var n = T(i.Count.ToString("N0") + " 个文件", 12, Soft); n.Width = 104; n.TextAlignment = TextAlignment.Right; n.VerticalAlignment = VerticalAlignment.Center; var z = T(Fmt.Size(i.Size), 12.5, bold: true); z.Width = 74; z.TextAlignment = TextAlignment.Right; z.VerticalAlignment = VerticalAlignment.Center; z.Margin = new Thickness(8, 0, 16, 0);
+                var o = Btn("打开位置", "Btn", () => { if (i.Id == "bin") Process.Start("explorer.exe", "shell:RecycleBinFolder"); else Explorer(i.Path, false); }); if (i.Id.Contains("\n")) o.Visibility = Visibility.Hidden; AutomationProperties.SetName(o, "打开位置 " + name); var l = Line(V(T(name), p), st, n, z, o); DockPanel.SetDock(c, Dock.Left); l.Children.Insert(0, c); s.Children.Add(new Border { Padding = new Thickness(12, 7, 10, 7), Child = l });
+            }
+        }
+        tally(); if (all.Count == 0) sum.Text = "未发现垃圾文件";
+    }
+    async void CleanJunk(List<JunkItem> l)
+    {
+        if (l.Count == 0 || busy) return; var body = new StackPanel(); foreach (var i in l.OrderByDescending(i => i.Size).Take(9)) body.Children.Add(Kv(Nice(i.Name), Fmt.Size(i.Size))); if (l.Count > 9) body.Children.Add(Kv("其他 " + (l.Count - 9) + " 项", Fmt.Size(l.OrderByDescending(i => i.Size).Skip(9).Sum(i => i.Size))));
+        if (!await Ask("清理 " + Fmt.Size(l.Sum(i => i.Size)), "永久删除，无法恢复", "清理", body)) return;
+        await Work("正在清理", () => { var r = Junk.Clean(l.Where(i => !i.Admin).Select(i => i.Id)); string bad = ""; if (l.Any(i => i.Admin)) { string m = Elevated("junk", string.Join(",", l.Where(i => i.Admin).Select(i => i.Id))); var x = Junk.Result.Parse(m); if (x != null) r.Add(x); else bad = "　·　系统文件：" + m; } string t = "已清理 " + Fmt.Size(r.Size) + (r.Skipped > 0 ? "　·　跳过 " + r.Skipped.ToString("N0") + " 项使用中的内容" : "") + bad; junkLast = "　·　" + t; return t; });
+        if (On("NavJunk")) JunkPage();
+    }
+    // ---------- 内存 ----------
+    bool cleaning; string memLast = ""; int memRun; Action memTick;
+    async void Memory()
+    {
+        int run = ++memRun; Head("内存优化"); long total = Mem.Total; var big = T("", 26, bold: true); var sub = T("", 12, Soft); sub.Margin = new Thickness(0, 2, 0, 0); var go = Btn(cleaning ? "正在优化" : "一键优化", "Primary", CleanMemory); go.IsEnabled = !cleaning;
+        var scale = new ScaleTransform(0, 1); var fill = new Border { Background = B("#3987E5"), CornerRadius = new CornerRadius(3), RenderTransform = scale }; var bar = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = B("#23262D"), ClipToBounds = true, Margin = new Thickness(0, 14, 0, 0), Child = fill }; page.Children.Add(Card(V(Line(V(big, sub), go), bar), 18));
+        memTick = () =>
+        {
+            long free = Mem.Free; double f = 1 - (double)free / total; big.Text = f.ToString("0%"); sub.Text = "已用 " + Fmt.Size(total - free) + " / " + Fmt.Size(total) + "　·　可用 " + Fmt.Size(free) + memLast; go.Content = cleaning ? "正在优化" : "一键优化"; go.IsEnabled = !cleaning; fill.Background = B(f >= 0.9 ? "#D95926" : "#3987E5");
+            if (Motion) scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(f, TimeSpan.FromMilliseconds(420)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }); else scale.ScaleX = f;
+        };
+        memTick(); Sub("应用占用"); var s = new StackPanel(); page.Children.Add(Card(s, 3)); var apps = await Task.Run(() => Mem.Apps().Take(20).ToList()); if (run != memRun || !On("NavMem")) return; var live = new Dictionary<Mem.App, TextBlock>();
+        foreach (var a0 in apps)
+        {
+            var a = a0; var im = new Image { Width = 18, Height = 18, Margin = new Thickness(0, 0, 10, 0) }; ImageSource ic = null; if (a.Exe != null && (!icons.TryGetValue(a.Exe, out ic) || ic == null)) try { using (var x = System.Drawing.Icon.ExtractAssociatedIcon(a.Exe)) { ic = Imaging.CreateBitmapSourceFromHIcon(x.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions()); ic.Freeze(); icons[a.Exe] = ic; } } catch (Exception) { } im.Source = ic;
+            var size = T(Fmt.Size(a.Bytes), 12.5, bold: true); size.Width = 76; size.TextAlignment = TextAlignment.Right; size.VerticalAlignment = VerticalAlignment.Center; size.Margin = new Thickness(0, 0, 14, 0); live[a] = size; var n = T(a.Procs.Count + " 个进程", 12, Soft); n.Width = 80; n.VerticalAlignment = VerticalAlignment.Center;
+            var k = Btn("强制退出", "Danger", async () => { if (await ForceQuit(a.Procs, a.Name) && On("NavMem")) Memory(); }); AutomationProperties.SetName(k, "强制退出 " + a.Name); var name = T(a.Name); name.VerticalAlignment = VerticalAlignment.Center; name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; var l = Line(name, n, size, k); DockPanel.SetDock(im, Dock.Left); l.Children.Insert(0, im); s.Children.Add(new Border { Padding = new Thickness(12, 7, 12, 7), Child = l });
+        }
+        while (!shot) { await Task.Delay(2000); if (run != memRun || !On("NavMem") || !w.IsVisible) return; memTick(); var m = await Task.Run(() => Mem.Private()); if (run != memRun) return; long z; foreach (var x in live) x.Value.Text = Fmt.Size(x.Key.Procs.Sum(p => m.TryGetValue(p.Pid, out z) ? z : 0)); }
+    }
+    async void CleanMemory()
+    {
+        if (cleaning || shot) return; cleaning = true; int front = Mem.Front; if (On("NavMem") && memTick != null) memTick(); long before = Mem.Free; string done;
+        try { await Link.Clean(front); await Task.Delay(1500); long got = Mem.Free - before; done = got >= 1 << 20 ? "已释放 " + Fmt.Size(got) : "没有可释放的内存"; } catch (Exception e) { done = "优化失败：" + e.Message; }
+        cleaning = false; memLast = "　·　" + done; if (w.IsVisible) { Say(done); if (On("NavMem")) Memory(); } else Balloon(done, "可用 " + Fmt.Size(Mem.Free), () => Open("NavMem"));
+    }
     // ---------- 设置 ----------
     StackPanel DriveList(Action<string> pick)
     {
@@ -426,13 +479,13 @@ class Ui
     void Balloon(string t, string s, Action click) { if (shot) return; onBalloon = click; File.AppendAllText(Path.Combine(Core.Dir, "monitor-log.txt"), DateTime.Now.ToString("yyyy-MM-dd HH:mm　") + t + (s == "" ? "" : "　" + s) + "\r\n"); tray.ShowBalloonTip(8000, t, s == "" ? " " : s, WF.ToolTipIcon.None); }
     async void Open(string nav)
     {
-        rest++; bool was = w.IsVisible; w.Show(); if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Activate(); if (!Core.Configured && ask == null) await Setup(); var idx = Index(false); var n = F<RadioButton>(nav ?? "NavDisk");
-        if (n.IsChecked == true && (nav != null || !was)) { if (nav == "NavGuard") Guard(); else if (nav == null) Disk(2); } else if (nav != null || !Navs.Any(On)) n.IsChecked = true; else if (!was) { if (On("NavCache")) Cache(); else if (On("NavGuard")) Guard(); else if (On("NavSet")) Settings(); else if (On("NavInstall")) InstallPage(); }
+        rest++; bool was = w.IsVisible; w.Show(); if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Activate(); if (!Core.Configured && ask == null) await Setup(); var idx = Index(false); var n = F<RadioButton>(nav ?? "NavJunk");
+        if (n.IsChecked == true && (nav != null || !was)) { if (nav == "NavGuard") Guard(); else if (nav == null) JunkPage(); } else if (nav != null || !Navs.Any(On)) n.IsChecked = true; else if (!was) { if (On("NavJunk")) JunkPage(); else if (On("NavDisk")) Disk(2); else if (On("NavCache")) Cache(); else if (On("NavGuard")) Guard(); else if (On("NavSet")) Settings(); else if (On("NavInstall")) InstallPage(); else if (On("NavMem")) Memory(); }
     }
     class Dark : WF.ProfessionalColorTable { static System.Drawing.Color C(int v) { return System.Drawing.Color.FromArgb(255, v >> 16 & 255, v >> 8 & 255, v & 255); } public override System.Drawing.Color ToolStripDropDownBackground { get { return C(0x1D2026); } } public override System.Drawing.Color MenuBorder { get { return C(0x3A3F49); } } public override System.Drawing.Color MenuItemBorder { get { return C(0x2F3540); } } public override System.Drawing.Color MenuItemSelected { get { return C(0x2F3540); } } public override System.Drawing.Color ImageMarginGradientBegin { get { return C(0x1D2026); } } public override System.Drawing.Color ImageMarginGradientMiddle { get { return C(0x1D2026); } } public override System.Drawing.Color ImageMarginGradientEnd { get { return C(0x1D2026); } } public override System.Drawing.Color SeparatorDark { get { return C(0x30343D); } } public override System.Drawing.Color SeparatorLight { get { return C(0x1D2026); } } }
     void StartTray(EventWaitHandle signal)
     {
-        tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Core.Exe); tray.Text = "Voluma"; tray.Visible = true; var m = new WF.ContextMenuStrip { Renderer = new WF.ToolStripProfessionalRenderer(new Dark()), ForeColor = System.Drawing.Color.FromArgb(232, 234, 238), ShowImageMargin = false, Font = new System.Drawing.Font("Microsoft YaHei UI", 9f) }; m.Items.Add("打开 Voluma", null, (s, e) => Open(null)); var mu = m.Items.Add("暂停提醒 1 小时"); mu.Click += (s, e) => { mute = DateTime.Now < mute ? DateTime.MinValue : DateTime.Now.AddHours(1); }; m.Items.Add(new WF.ToolStripSeparator()); m.Items.Add("退出", null, (s, e) => { if (busy) { Open(null); Say("操作进行中"); return; } Quit(); }); m.Opening += (s, e) => mu.Text = DateTime.Now < mute ? "恢复提醒" : "暂停提醒 1 小时"; tray.ContextMenuStrip = m; tray.MouseClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) Open(null); }; tray.BalloonTipClicked += (s, e) => { if (onBalloon != null) onBalloon(); };
+        tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Core.Exe); tray.Text = "Voluma"; tray.Visible = true; var m = new WF.ContextMenuStrip { Renderer = new WF.ToolStripProfessionalRenderer(new Dark()), ForeColor = System.Drawing.Color.FromArgb(232, 234, 238), ShowImageMargin = false, Font = new System.Drawing.Font("Microsoft YaHei UI", 9f) }; m.Items.Add("打开 Voluma", null, (s, e) => Open(null)); m.Items.Add("优化内存", null, (s, e) => CleanMemory()); var mu = m.Items.Add("暂停提醒 1 小时"); mu.Click += (s, e) => { mute = DateTime.Now < mute ? DateTime.MinValue : DateTime.Now.AddHours(1); }; m.Items.Add(new WF.ToolStripSeparator()); m.Items.Add("退出", null, (s, e) => { if (busy) { Open(null); Say("操作进行中"); return; } Quit(); }); m.Opening += (s, e) => mu.Text = DateTime.Now < mute ? "恢复提醒" : "暂停提醒 1 小时"; tray.ContextMenuStrip = m; tray.MouseClick += (s, e) => { if (e.Button == WF.MouseButtons.Left) Open(null); }; tray.BalloonTipClicked += (s, e) => { if (onBalloon != null) onBalloon(); };
         var sig = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) }; sig.Tick += (s, e) => { if (signal.WaitOne(0)) Open(null); }; sig.Start(); var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; t.Tick += async (s, e) =>
         {
             if (busy || ticking) return; ticking = true; tick++;
@@ -462,7 +515,7 @@ class Ui
         async Task Snap(string name, int wait = 900) { await Task.Delay(wait); w.UpdateLayout(); var c = (FrameworkElement)w.Content; var rt = new RenderTargetBitmap((int)c.ActualWidth, (int)c.ActualHeight, 96, 96, PixelFormats.Pbgra32); rt.Render(w); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(rt)); using (var s = File.Create(Path.Combine(dir, ++n + "-" + name + ".png"))) e.Save(s); }
         if (Link.Silent) await Index(true); F<RadioButton>("NavDisk").IsChecked = true; while (rows.Count == 0) await Task.Delay(200); await Task.Delay(1500); await Snap("disk-sys"); table.SelectedIndex = 2; await Snap("picked"); drive = "D:\\"; Disk(); for (int i = 0; i < 50 && rows.Count == 0; i++) await Task.Delay(200); await Snap("disk-D", 1500);
         drive = Core.Sys; Disk(); await Task.Delay(800); Enter(rows.First(r => r.CanEnter && r.Cat == "应用数据")); await Snap("drill"); F<TextBox>("Find").Text = "*.mp4"; await Snap("find", 1500); table.SelectedIndex = 1; await Snap("find2"); table.ContextMenu.PlacementTarget = table; table.ContextMenu.IsOpen = true; await Task.Delay(600); { var c = (FrameworkElement)VisualTreeHelper.GetChild(table.ContextMenu, 0); var rt = new RenderTargetBitmap((int)c.ActualWidth, (int)c.ActualHeight, 96, 96, PixelFormats.Pbgra32); rt.Render(c); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(rt)); using (var s = File.Create(Path.Combine(dir, "menu.png"))) e.Save(s); } table.ContextMenu.IsOpen = false; F<TextBox>("Find").Text = "";
-        F<RadioButton>("NavCache").IsChecked = true; await Snap("cache", 5000); F<RadioButton>("NavGuard").IsChecked = true; await Snap("guard", 2500); F<RadioButton>("NavInstall").IsChecked = true; await Snap("install"); F<RadioButton>("NavSet").IsChecked = true; await Snap("settings"); F<RadioButton>("NavCache").IsChecked = true; await Task.Delay(3000); Batch(jobs.Where(j => !j.Moved && j.Pick != null).ToList()); await Snap("batch"); ask.TrySetResult(false);
+        F<RadioButton>("NavCache").IsChecked = true; await Snap("cache", 5000); F<RadioButton>("NavGuard").IsChecked = true; await Snap("guard", 2500); F<RadioButton>("NavInstall").IsChecked = true; await Snap("install"); F<RadioButton>("NavMem").IsChecked = true; await Snap("memory", 2500); F<RadioButton>("NavJunk").IsChecked = true; await Snap("junk", 9000); F<RadioButton>("NavSet").IsChecked = true; await Snap("settings"); F<RadioButton>("NavCache").IsChecked = true; await Task.Delay(3000); Batch(jobs.Where(j => !j.Moved && j.Pick != null).ToList()); await Snap("batch"); ask.TrySetResult(false);
     }
     /// 动效帧率实测：真实窗口里反复进入、返回、切页、滚动，记录每帧间隔
     async Task Perf(string file)

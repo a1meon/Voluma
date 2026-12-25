@@ -1,6 +1,6 @@
 ﻿# 正式数据：浏览、搜索、右键、提醒、托盘
 . D:\Voluma\tests\ui.ps1; $m='D:\Voluma\data'; Start-Process D:\Voluma\Voluma.exe; Start-Sleep 1; $p=Get-Process Voluma | ? { $_.MainWindowHandle -ne 0 } | select -First 1; if(-not $p){ $p=Get-Process Voluma | select -First 1 }; Attach $p.Id
-Check '索引就绪' (Wait-Text '个对象　·　实时' 20); Hit '^D 盘$'; [void](Wait-Text '^微信聊天文件，' 15); Hit '^微信聊天文件，'; Hit '^展开$'; Check '展开' (Wait-Text '^wxid_' 5); Hit '^D:$'; Check '返回' (Wait-Text '^微信聊天文件，' 5)
+Check '索引就绪' (Wait-Text '个对象　·　实时' 20); Hit '^空间分析$'; Hit '^D 盘$'; [void](Wait-Text '^微信聊天文件，' 15); Hit '^微信聊天文件，'; Hit '^展开$'; Check '展开' (Wait-Text '^wxid_' 5); Hit '^D:$'; Check '返回' (Wait-Text '^微信聊天文件，' 5)
 Hit '^筛选 游戏$'; Check '按类型筛选' (@(Rows | ? { $_ -notmatch '，游戏，' }).Count -eq 0); Hit '^D:$'
 $t=[Diagnostics.Stopwatch]::StartNew(); (Id 'Find').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('steamapps'); $ok=Wait-Text '^steamapps，' 4; Check "搜索，输入到看见结果 $($t.ElapsedMilliseconds) ms（含测试自身开销）" $ok
 $n="voluma-live-$PID.txt"; Set-Content "D:\Voluma\tests\$n" 'x'; Find $n; Check '新建文件可立即搜到' (Wait-Text "^$n，" 4); Remove-Item "D:\Voluma\tests\$n"; Find ''

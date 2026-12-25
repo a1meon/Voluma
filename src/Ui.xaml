@@ -54,7 +54,7 @@
     </Grid></Border>
     <Border Grid.Row="1" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0"><Grid Margin="0,8">
       <Border x:Name="NavMark" Width="3" Height="24" CornerRadius="0,2,2,0" Background="#5B9DF5" HorizontalAlignment="Left" VerticalAlignment="Top"><Border.RenderTransform><TranslateTransform/></Border.RenderTransform></Border>
-      <StackPanel x:Name="NavTop"><RadioButton x:Name="NavDisk" Style="{StaticResource Nav}" Tag="&#xF246;" Content="空间分析"/><RadioButton x:Name="NavCache" Style="{StaticResource Nav}" Tag="&#xE8DE;" Content="缓存迁移"/><RadioButton x:Name="NavGuard" Style="{StaticResource Nav}" Tag="&#xEA18;" Content="写入防护"/><RadioButton x:Name="NavInstall" Style="{StaticResource Nav}" Tag="&#xE896;" Content="应用安装"/></StackPanel>
+      <StackPanel x:Name="NavTop"><RadioButton x:Name="NavJunk" Style="{StaticResource Nav}" Tag="&#xE74D;" Content="垃圾清理"/><RadioButton x:Name="NavDisk" Style="{StaticResource Nav}" Tag="&#xF246;" Content="空间分析"/><RadioButton x:Name="NavCache" Style="{StaticResource Nav}" Tag="&#xE8DE;" Content="缓存迁移"/><RadioButton x:Name="NavGuard" Style="{StaticResource Nav}" Tag="&#xEA18;" Content="写入防护"/><RadioButton x:Name="NavInstall" Style="{StaticResource Nav}" Tag="&#xE896;" Content="应用安装"/><RadioButton x:Name="NavMem" Style="{StaticResource Nav}" Tag="&#xE950;" Content="内存优化"/></StackPanel>
       <RadioButton x:Name="NavSet" Style="{StaticResource Nav}" Tag="&#xE713;" Content="设置" VerticalAlignment="Bottom"/>
     </Grid></Border>
     <Grid x:Name="DiskPage" Grid.Row="1" Grid.Column="1">

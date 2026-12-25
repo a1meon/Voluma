@@ -1,7 +1,7 @@
 using System; using System.Linq; using System.Text;
 static class Cli
 {
-    public static bool Handles(string c) { return c == "appmove" || c == "apprestore" || c == "index"; }
+    public static bool Handles(string c) { return c == "appmove" || c == "apprestore" || c == "index" || c == "junk"; }
 #if CLI
     static int Main(string[] a) { Console.OutputEncoding = Encoding.UTF8; return Run(a); }
 #endif
@@ -10,7 +10,12 @@ static class Cli
         int cut = Array.IndexOf(a, "--data"); if (cut >= 0) a = a.Where((x, i) => i != cut && i != cut + 1).ToArray(); Core.LoadSettings(); int fail = 0;
         string cmd = a.Length > 0 ? a[0] : "list";
         if (cmd == "index") return Link.Serve(a[1], int.Parse(a[2]));
+        // 提权清理：只接受内置分类的名称，不接受路径
+        if (cmd == "junk") { string m; try { m = Junk.Clean(a[1].Split(',').Where(x => x == "systemp" || x == "update" || x == "syscrash")).ToString(); } catch (Exception e) { m = e.Message; fail = 1; } if (a.Length > 2) System.IO.File.WriteAllText(a[2], m, Encoding.UTF8); return fail; }
 #if CLI
+        if (cmd == "junkscan") { var t = System.Diagnostics.Stopwatch.StartNew(); foreach (var i in Junk.Scan().Concat(a.Length > 1 ? Junk.ScanAdmin() : new System.Collections.Generic.List<JunkItem>()).OrderByDescending(i => i.Size)) Console.WriteLine((i.Size >> 20) + " MB\t" + i.Count + "\t" + i.Name + "\t" + (i.Busy ? "使用中" : i.On ? "默认勾选" : "不勾选") + "\t" + i.Path); Console.WriteLine(t.ElapsedMilliseconds + " ms"); return 0; }
+        if (cmd == "junktime") { Junk.Time(); return 0; }
+        if (cmd == "junkadmin") { if (!Link.Start().Result) return 1; foreach (var i in Link.JunkAdmin().Result) Console.WriteLine(i.Size + "\t" + i.Count + "\t" + i.Name + "\t" + i.Path); return 0; }
         if (cmd == "diff")
         {
             string keep = Core.Dir; var x = Scanner.Load(a[1] + ":\\"); Core.Dir = a[2]; var y = Scanner.Load(a[1] + ":\\"); Core.Dir = keep; Action<Node, Node, int> go = null; go = (p, q, lv) => { foreach (var k in p.Kids.Concat(q.Kids).GroupBy(k => k.Name.ToLowerInvariant())) { var u = p.Kids.FirstOrDefault(z => z.Name.ToLowerInvariant() == k.Key); var v = q.Kids.FirstOrDefault(z => z.Name.ToLowerInvariant() == k.Key); long g = (u == null ? 0 : u.Size) - (v == null ? 0 : v.Size); if (Math.Abs(g) < 700L << 20) continue; Console.WriteLine(new string(' ', lv * 2) + k.First().Name + " " + Core.Gb(Math.Abs(g)) + (g > 0 ? " 旧多" : " 新多")); if (u != null && v != null && lv < 5) go(u, v, lv + 1); } }; go(x.Root, y.Root, 0); return 0;

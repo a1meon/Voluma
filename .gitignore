@@ -9,3 +9,4 @@
 /tests/*.txt
 /tests/*.log
 /dist/release/
+/obj/

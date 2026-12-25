@@ -15,6 +15,7 @@ public class LockedException : IOException { public readonly List<Proc> Who; pub
 public static partial class Core
 {
     static readonly HashSet<string> Vital = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "System", "Registry", "Idle", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost", "dwm", "explorer", "fontdrvhost", "sihost", "taskhostw", "ctfmon", "RuntimeBroker", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "SearchIndexer", "MsMpEng", "conhost", "spoolsv", "audiodg", "Memory Compression", "Voluma" };
+    public static bool IsVital(Proc p) { return Vital.Contains(p.Name) && p.Name != "Voluma"; }
     public static bool CanQuit(Proc p) { return !Vital.Contains(p.Name) && p.Pid != Process.GetCurrentProcess().Id && (p.Exe == null || !p.Exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\", StringComparison.OrdinalIgnoreCase)); }
     static readonly Dictionary<string, string> titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     /// 程序描述要读程序文件，只在显示时取
@@ -25,7 +26,7 @@ public static partial class Core
     static Proc P(Process p) { return new Proc { Pid = p.Id, Name = p.ProcessName, Exe = p.Id > 4 ? ExePath(p.Id) : null }; }
     /// 全部进程的快照，1 秒内共用，避免逐项重复枚举
     static List<Proc> snap; static DateTime snapAt; static readonly object snapLock = new object();
-    static List<Proc> All() { lock (snapLock) { if (snap != null && DateTime.Now - snapAt < TimeSpan.FromSeconds(1)) return snap; var l = new List<Proc>(); foreach (var p in Process.GetProcesses()) using (p) try { l.Add(P(p)); } catch (InvalidOperationException) { } snapAt = DateTime.Now; return snap = l; } }
+    public static List<Proc> All() { lock (snapLock) { if (snap != null && DateTime.Now - snapAt < TimeSpan.FromSeconds(1)) return snap; var l = new List<Proc>(); foreach (var p in Process.GetProcesses()) using (p) try { l.Add(P(p)); } catch (InvalidOperationException) { } snapAt = DateTime.Now; return snap = l; } }
     /// 使用这些目录的程序：程序文件在目录里，或内置规则注明了对应关系。
     public static List<Proc> Using(IEnumerable<string> dirs, string exe = null)
     {

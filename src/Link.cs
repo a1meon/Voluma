@@ -14,7 +14,7 @@ public class SearchResult { public int Total; public double Ms; public List<Foun
 public class DriveState { public char Letter; public int Files, Dirs, Version; public bool Ready, Live; public string Error = ""; public double Seconds; }
 public class WriteAlert { public string Path; public bool New; public long Bytes; }
 
-/// 界面与索引进程之间的连接。界面保持普通权限；索引进程以管理员权限运行，只读，只应答启动它的那个进程，并随它退出。
+/// 界面与索引进程之间的连接。界面保持普通权限；索引进程以管理员权限运行，对磁盘只读，另负责收回闲置内存；只应答启动它的那个进程，并随它退出。
 public static class Link
 {
     // ---------- 界面端 ----------
@@ -46,6 +46,9 @@ public static class Link
     public static async Task<List<DriveState>> State() { var b = await Ask("state"); var l = new List<DriveState>(); if (b == null || b.Length == 0) return l; var r = R(b); int n = r.ReadInt32(); for (int i = 0; i < n; i++) l.Add(new DriveState { Letter = r.ReadChar(), Ready = r.ReadBoolean(), Live = r.ReadBoolean(), Files = r.ReadInt32(), Dirs = r.ReadInt32(), Version = r.ReadInt32(), Seconds = r.ReadDouble(), Error = r.ReadString() }); return l; }
     public static async Task<long[]> Sizes(IList<string> p, bool waitAll = false) { if (p.Count == 0) return new long[0]; var b = await Ask("size", string.Join("|", p), waitAll ? "1" : "0"); if (b == null || b.Length == 0) return null; var r = R(b); return p.Select(_ => r.ReadInt64()).ToArray(); }
     public static async Task<List<WriteAlert>> Writes(long limit) { var b = await Ask("writes", limit.ToString()); var l = new List<WriteAlert>(); if (b == null || b.Length == 0) return l; var r = R(b); int n = r.ReadInt32(); for (int i = 0; i < n; i++) l.Add(new WriteAlert { Path = r.ReadString(), New = r.ReadBoolean(), Bytes = r.ReadInt64() }); return l; }
+    /// 清理内存；索引进程可处理更多应用，未运行时用当前权限
+    public static async Task<int> Clean(int front) { var b = await Ask("mem", front.ToString()); return b == null || b.Length < 4 ? await Task.Run(() => Mem.Trim(front)) : BitConverter.ToInt32(b, 0); }
+    public static async Task<List<JunkItem>> JunkAdmin() { var b = await Ask("junk"); var l = new List<JunkItem>(); if (b == null || b.Length == 0) return l; var r = R(b); int n = r.ReadInt32(); for (int i = 0; i < n; i++) l.Add(new JunkItem { Id = r.ReadString(), Name = r.ReadString(), Path = r.ReadString(), Size = r.ReadInt64(), Count = r.ReadInt32(), Admin = true }); return l; }
     public static Task Load() { return Ask("load"); } public static Task Drop() { return Ask("drop"); }
 
     // ---------- 索引进程端 ----------
@@ -71,6 +74,8 @@ public static class Link
         var m = new MemoryStream(); var w = new BinaryWriter(m, Encoding.UTF8); List<Volume> vs; lock (vols) vs = vols.Values.ToList();
         if (a[0] == "load") LoadAll();
         else if (a[0] == "drop") { lock (vols) { dropped = true; foreach (var v in vols.Values) v.Dispose(); vols.Clear(); } vs = null; Thread.Sleep(1200); Trim(); }
+        else if (a[0] == "mem") w.Write(Mem.Trim(int.Parse(a[1])));
+        else if (a[0] == "junk") { var l = Junk.ScanAdmin(); w.Write(l.Count); foreach (var i in l) { w.Write(i.Id); w.Write(i.Name); w.Write(i.Path); w.Write(i.Size); w.Write(i.Count); } }
         else if (a[0] == "state") { lock (vols) { var ls = vols.Keys.Concat(loads.Keys).Concat(errs.Keys).Distinct().OrderBy(c => c).ToList(); w.Write(ls.Count); foreach (char c in ls) { Volume v; string e; vols.TryGetValue(c, out v); errs.TryGetValue(c, out e); w.Write(c); w.Write(v != null); w.Write(v != null && v.Live); w.Write(v == null ? 0 : v.Files); w.Write(v == null ? 0 : v.Dirs); w.Write(v == null ? 0 : v.Version); w.Write(v == null ? 0 : v.Seconds); w.Write(e ?? ""); } } }
         else if (a[0] == "find")
         {
