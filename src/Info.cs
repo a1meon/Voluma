@@ -1,5 +1,5 @@
 [assembly: System.Reflection.AssemblyTitle("Voluma")]
 [assembly: System.Reflection.AssemblyProduct("Voluma")]
 [assembly: System.Reflection.AssemblyDescription("磁盘空间分析与存储管理")]
-[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.0.0")]

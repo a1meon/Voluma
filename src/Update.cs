@@ -4,8 +4,8 @@ using System.IO;
 using System.Net;
 using System.Text.RegularExpressions;
 
-/// 更新：版本号取自 GitHub 最新发行版的地址，程序直接下载发行版里的 Voluma.exe。
-/// 不发送任何本机信息；下载后核对大小、产品名和版本号，再替换自身。
+/// 更新：版本号取自 GitHub 最新发行版的地址。优先下载差异补丁 Voluma-<当前版本>.patch，在内存里合成新程序；
+/// 没有对应补丁或本机程序被改动过时，才下载完整的 Voluma.exe。下载内容不落盘，替换前核对产品名和版本号。
 public static class Update
 {
 #if TEST
@@ -27,29 +27,35 @@ public static class Update
     public static bool Check()
     {
         var q = Ask(Source + "/latest"); q.Method = "HEAD"; q.AllowAutoRedirect = false; string to; using (var a = q.GetResponse()) to = a.Headers["Location"] ?? "";
-        var m = Regex.Match(to, @"/releases/tag/v(\d+\.\d+\.\d+)$"); if (!m.Success) throw new IOException("未找到发行版"); var v = new Version(m.Groups[1].Value); Checked = DateTime.Now; Latest = v > Now ? v : null; return Latest != null;
+        var m = Regex.Match(to, @"/releases/tag/v(\d+\.\d+\.\d+)$"); if (!m.Success) throw new IOException("未找到发行版"); var v = new Version(m.Groups[1].Value); Checked = DateTime.Now; Latest = v > Now ? v : null; if (Latest == null) return false;
+        Size = Length(Delta); Partial = Size > 0; if (!Partial) Size = Length(Full); return true;
     }
+    /// 需要下载的字节数，以及是否为增量
+    public static long Size; public static bool Partial; static byte[] ready;
+    static string Delta { get { return Source + "/download/v" + Latest + "/Voluma-" + Now + ".patch"; } } static string Full { get { return Source + "/download/v" + Latest + "/Voluma.exe"; } }
+    static long Length(string url) { try { var q = Ask(url); q.Method = "HEAD"; using (var a = q.GetResponse()) return a.ContentLength; } catch (WebException) { return 0; } }
     static string New { get { return Core.Exe + ".new"; } } static string Old { get { return Path.ChangeExtension(Core.Exe, ".old.exe"); } }
 
-    /// 下载并核对，返回后文件已在程序旁边
+    /// 准备好新程序的内容（只在内存中）
     public static void Download(Action<int> progress)
     {
-        try { using (File.Create(New)) { } } catch (UnauthorizedAccessException) { throw new IOException("程序所在目录不可写"); }
-        try
+        try { using (File.Create(New)) { } } catch (UnauthorizedAccessException) { throw new IOException("程序所在目录不可写"); } finally { Drop(New); }
+        ready = null; if (Partial) try { ready = Patch.Apply(File.ReadAllBytes(Core.Exe), Fetch(Delta, progress)); return; } catch (WebException) { } catch (IOException) { } catch (System.ComponentModel.Win32Exception) { } catch (InvalidOperationException) { }
+        Partial = false; ready = Fetch(Full, progress);
+    }
+    static byte[] Fetch(string url, Action<int> progress)
+    {
+        using (var a = (HttpWebResponse)Ask(url).GetResponse())
         {
-            using (var a = (HttpWebResponse)Ask(Source + "/download/v" + Latest + "/Voluma.exe").GetResponse())
-            {
-                if (a.ResponseUri.Scheme != Scheme) throw new IOException("下载地址不安全"); long all = a.ContentLength, n = 0; if (all <= 0 || all > 64 << 20) throw new IOException("文件大小异常");
-                using (var s = a.GetResponseStream()) using (var f = File.Create(New)) { var b = new byte[65536]; int k; while ((k = s.Read(b, 0, b.Length)) > 0) { f.Write(b, 0, k); n += k; if (n > all) break; progress((int)(n * 100 / all)); } } if (n != all) throw new IOException("下载不完整");
-            }
-            var i = FileVersionInfo.GetVersionInfo(New); if (i.ProductName != "Voluma" || new Version(i.FileMajorPart, i.FileMinorPart, i.FileBuildPart) != Latest) throw new IOException("文件校验未通过");
+            if (a.ResponseUri.Scheme != Scheme) throw new IOException("下载地址不安全"); long all = a.ContentLength; if (all <= 0 || all > 64 << 20) throw new IOException("文件大小异常");
+            var b = new byte[all]; int n = 0, k; using (var s = a.GetResponseStream()) while (n < b.Length && (k = s.Read(b, n, b.Length - n)) > 0) { n += k; progress((int)(n * 100L / all)); } if (n != b.Length) throw new IOException("下载不完整"); return b;
         }
-        catch (Exception) { Drop(New); throw; }
     }
     /// 替换并启动新版本；失败时恢复原程序。成功后调用方应立即退出。
     public static void Apply()
     {
-        Drop(Old); File.Move(Core.Exe, Old);
+        try { File.WriteAllBytes(New, ready); ready = null; var v = FileVersionInfo.GetVersionInfo(New); if (v.ProductName != "Voluma" || new Version(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart) != Latest) throw new IOException("文件校验未通过"); } catch (Exception) { Drop(New); throw; }
+        Drop(Old); try { File.Move(Core.Exe, Old); } catch (Exception) { Drop(New); throw; }
         try { File.Move(New, Core.Exe); string d = ""; var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "--data"); if (i > 0 && i + 1 < a.Length) d = " --data \"" + a[i + 1].TrimEnd('\\') + "\""; using (Process.Start(new ProcessStartInfo(Core.Exe, "--updated " + Process.GetCurrentProcess().Id + d) { UseShellExecute = false })) { } }
         catch (Exception) { Drop(Core.Exe); File.Move(Old, Core.Exe); throw; }
     }
@@ -59,7 +65,7 @@ public static class Update
         int i = Array.IndexOf(args, "--updated"), id; if (i < 0 || i + 1 >= args.Length || !int.TryParse(args[i + 1], out id)) return;
         try { using (var p = Process.GetProcessById(id)) p.WaitForExit(20000); } catch (ArgumentException) { }
     }
-    /// 清理上次更新留下的旧程序
-    public static void Clean() { for (int i = 0; i < 20 && (File.Exists(Old) || File.Exists(New)); i++) { Drop(Old); Drop(New); System.Threading.Thread.Sleep(500); } }
+    /// 删除上次更新换下的旧程序；仍被占用时持续重试，下次启动也会再查
+    public static void Clean() { for (int i = 0; i < 240 && (File.Exists(Old) || File.Exists(New)); i++) { Drop(Old); Drop(New); System.Threading.Thread.Sleep(500); } }
     static void Drop(string f) { try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
 }

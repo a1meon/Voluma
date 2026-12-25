@@ -400,7 +400,7 @@ class Ui
     string upText = ""; bool upBusy; Border upRow;
     UIElement UpdateRow()
     {
-        string s = upText != "" ? upText : Update.Latest != null ? "可更新到 " + Update.Latest : Update.Checked != DateTime.MinValue ? "已是最新版本" : ""; var right = new StackPanel { Orientation = Orientation.Horizontal };
+        string s = upText != "" ? upText : Update.Latest != null ? "可更新到 " + Update.Latest + (Update.Size > 0 ? "　·　" + (Update.Partial ? "增量 " : "完整 ") + Fmt.Size(Update.Size) : "") : Update.Checked != DateTime.MinValue ? "已是最新版本" : ""; var right = new StackPanel { Orientation = Orientation.Horizontal };
         if (Update.Latest != null) { var n = Btn("更新内容", "Btn", () => { try { Process.Start(new ProcessStartInfo(Update.Page) { UseShellExecute = true }); } catch (Exception e) { Say(e.Message); } }); n.Margin = new Thickness(0, 0, 8, 0); right.Children.Add(n); }
         var b = Update.Latest != null ? Btn("更新并重启", "Primary", Upgrade) : Btn("检查更新", "Btn", () => CheckUpdate(true)); b.IsEnabled = !upBusy; right.Children.Add(b); return upRow = new Border { Padding = new Thickness(12, 9, 12, 9), Child = Line(V(T("Voluma " + Update.Now, 14, bold: true), T(s, 12, Update.Latest != null ? "#8FBCF5" : Soft)), right) };
     }

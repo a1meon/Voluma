@@ -15,6 +15,11 @@ static class Cli
         {
             string keep = Core.Dir; var x = Scanner.Load(a[1] + ":\\"); Core.Dir = a[2]; var y = Scanner.Load(a[1] + ":\\"); Core.Dir = keep; Action<Node, Node, int> go = null; go = (p, q, lv) => { foreach (var k in p.Kids.Concat(q.Kids).GroupBy(k => k.Name.ToLowerInvariant())) { var u = p.Kids.FirstOrDefault(z => z.Name.ToLowerInvariant() == k.Key); var v = q.Kids.FirstOrDefault(z => z.Name.ToLowerInvariant() == k.Key); long g = (u == null ? 0 : u.Size) - (v == null ? 0 : v.Size); if (Math.Abs(g) < 700L << 20) continue; Console.WriteLine(new string(' ', lv * 2) + k.First().Name + " " + Core.Gb(Math.Abs(g)) + (g > 0 ? " 旧多" : " 新多")); if (u != null && v != null && lv < 5) go(u, v, lv + 1); } }; go(x.Root, y.Root, 0); return 0;
         }
+        if (cmd == "patch")
+        {
+            var old = System.IO.File.ReadAllBytes(a[1]); var now = System.IO.File.ReadAllBytes(a[2]); byte[] best = null; foreach (long t in new long[] { 0x1, 0xF, 0x3F, 0x7F, 0x1FF }) try { var d = Patch.Create(old, now, t); Console.WriteLine("0x" + t.ToString("X") + " " + d.Length); if (best == null || d.Length < best.Length) best = d; } catch (Exception e) { Console.WriteLine("0x" + t.ToString("X") + " " + e.Message); }
+            if (best == null || !Patch.Apply(old, best).SequenceEqual(now)) { Console.WriteLine("补丁校验失败"); return 1; } System.IO.File.WriteAllBytes(a[3], best); return 0;
+        }
         if (cmd == "sleep") { System.IO.FileStream f = a.Length > 1 ? new System.IO.FileStream(a[1], System.IO.FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None) : null; System.Threading.Thread.Sleep(90000); if (f != null) f.Dispose(); return 0; }
         if (cmd == "holders") { foreach (var p in Core.Holders(a[1])) Console.WriteLine(p.Name); return 0; }
         if (cmd == "bench")
