@@ -1,0 +1,48 @@
+name: Build Voluma
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows EXE and patches
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build with the existing Windows release script
+        shell: powershell
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $env:CSC = & $vswhere -latest -products '*' -find 'MSBuild\**\Bin\Roslyn\csc.exe' | Select-Object -First 1
+          if (-not $env:CSC) { throw "Roslyn compiler missing" }
+          .\release.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Voluma-Windows
+          path: dist/release/*
+          if-no-files-found: error
+  macos:
+    name: macOS universal DMG
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test, package and verify
+        working-directory: macOS
+        run: |
+          swift test
+          ./build.sh
+          ./verify.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Voluma-macOS-adhoc
+          path: |
+            macOS/dist/Voluma.dmg
+            macOS/dist/Voluma.dmg.sha256
+          if-no-files-found: error
