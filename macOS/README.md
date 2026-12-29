@@ -55,4 +55,4 @@ export VOLUMA_NOTARY_PROFILE='你的钥匙串配置名称'
 ./macOS/verify.sh
 ```
 
-成功后将已公证的 `Voluma.dmg` 和对应的 `Voluma.dmg.sha256` 与 Windows 版 `Voluma.exe`、`Voluma-*.patch` 放到同一个 GitHub Release。无需创建单独的 Mac 标签。
+成功后将已公证的 `Voluma.dmg` 和对应的 `Voluma.dmg.sha256` 与 Windows 版 `Voluma.exe`、`Voluma-*.patch` 放到同一个 GitHub Release。无需创建单独的 Mac 标签。手动触发的 Build Voluma 工作流不读取开发者证书，只用于构建和验证。

@@ -48,7 +48,7 @@ Voluma 运行且已获得管理员权限时，会监控系统盘的 Program File
 
 ## 双平台发布
 
-Mac 产物默认仅有本地签名，正式分发请按 [Mac 签名与公证说明](macOS/README.md#签名与公证) 生成已公证的 DMG。
+可以在 GitHub Actions 中手动运行 **Build Voluma**，从同一次提交构建两个平台的附件。工作流只生成构建产物，不发布版本。Mac 产物默认仅有本地签名，正式分发请按 [Mac 签名与公证说明](macOS/README.md#签名与公证) 生成已公证的 DMG。
 
 手动构建时按下面的步骤操作。
 
