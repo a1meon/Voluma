@@ -1,66 +1,75 @@
 # Voluma
 
-Windows 和 macOS 上的磁盘空间分析与存储管理工具。两个平台共用版本号，分别使用原生界面。
+Voluma 帮你在 Windows 和 macOS 上找出占用空间最多的文件，检查哪些缓存可以清理，查看各个应用的内存占用。扫描和分析都在本机完成。
 
-| 平台 | 安装包 | 使用与编译 |
+| 平台 | 下载最新版 | 系统要求 | 安装方式 |
+| --- | --- | --- | --- |
+| Windows | **[下载 Voluma.exe](https://github.com/a1meon/Voluma/releases/latest/download/Voluma.exe)** | Windows 10（1903 起）或 Windows 11，64 位 | 保存到固定文件夹，直接运行 |
+| macOS | **[下载 Voluma.dmg](https://github.com/a1meon/Voluma/releases/latest/download/Voluma.dmg)** | macOS 13 及以上，Apple 芯片和 Intel 通用 | 打开磁盘映像，将 Voluma 拖入“应用程序” |
+
+[发行说明与历史版本](https://github.com/a1meon/Voluma/releases) · [Mac 使用指南](https://github.com/a1meon/Voluma/blob/f11fa5b958c038ad4ee90bb90e0a0f91fb9ce3e8/macOS/README.md) · [DMG 校验文件](https://github.com/a1meon/Voluma/releases/latest/download/Voluma.dmg.sha256) · [反馈问题](https://github.com/a1meon/Voluma/issues)
+
+> [!IMPORTANT]
+> Windows 版未签名，运行时可能提示“未知发布者”。Mac 版 2.4.0 使用本地签名，未经 Apple 公证，系统可能阻止首次打开。请先查看 [Mac 安装与校验说明](https://github.com/a1meon/Voluma/blob/f11fa5b958c038ad4ee90bb90e0a0f91fb9ce3e8/macOS/README.md#安装与校验)。
+
+## 从空间分析开始
+
+1. **找出大目录。** 选择磁盘或文件夹。树图中方块越大，占用空间越多。选中方块查看路径和用途，双击文件夹逐层展开。
+2. **查找文件。** Windows 按 `Ctrl+F`，Mac 按 `⌘F`。输入 `*.mp4` 查找视频，也可以输入 `文件夹\名称` 按路径搜索。
+3. **确认后再清理。** 先看列表中的处理建议，再到“垃圾清理”核对候选项。Windows 确认后会永久删除所选内容。Mac 会将所选内容移到废纸篓，清空前可以恢复。
+
+## 两个平台的功能
+
+| 功能 | Windows | macOS |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Voluma.exe`，单文件，无需安装 | 见下文 |
-| macOS 13 及以上，Apple 芯片和 Intel | `Voluma.dmg`，打开后将应用拖入“应用程序” | [Mac 版说明](macOS/README.md) |
+| 空间分析 | 读取 NTFS 主文件表建立索引，跟踪 USN 变更日志 | 并发扫描目录，跟踪文件变化。`⌘R` 增量刷新并保留当前视图 |
+| 文件查找 | 按类别、名称和路径查找，支持通配符 | 支持名称、路径和通配符搜索，可单独列出占用至少 100 MB 的文件 |
+| 垃圾清理 | 超过 7 天未新建或修改的临时文件、更新安装包、崩溃转储、应用缓存和回收站 | 旧缓存、临时文件、诊断报告、日志和开发工具缓存 |
+| 内存管理 | 查看应用排行，回收后台应用的闲置内存，可强制退出应用 | 查看应用排行、内存压力、压缩内存和交换空间，可退出或强制退出应用 |
+| 写入提醒 | 监测应用对系统盘的新增写入，可重定向部分开发工具的缓存 | 提醒新安装的应用、低磁盘空间和个人文件夹的大量写入 |
+| 缓存迁移与安装换盘 | 可迁移到其他磁盘，也可以逐项还原 | 不提供迁移和安装换盘 |
+| 后台运行 | 系统托盘 | 菜单栏 |
 
-Mac 版保留空间树图、文件搜索、垃圾清理、应用内存排行、写入提醒和菜单栏常驻，增加大文件视图。换盘、缓存迁移、写入重定向和工作集回收仅适用于 Windows。
+写入提醒在变化发生后发出。文件分类和删除建议根据已知规则推断，处理个人文稿、项目资料或云端文件前请先确认用途和备份。
 
-## Windows 版
+## Windows 使用说明
 
-### 功能
+运行需要 .NET Framework 4.8。当前提供中文界面，Windows 版已在 Windows 11 上测试。启用 NTFS 极速索引需要管理员权限，拒绝授权后仍可使用普通扫描。
 
-- **空间分析**：矩形树图加可排序表格，按应用、系统、游戏、开发与 AI、用户文件归类
-- **极速索引**：直接读取 NTFS 主文件表，通过 USN 日志实时更新，全盘文件名搜索，支持 `*.mp4`、`文件夹\名称`
-- **缓存迁移**：把应用缓存移到其他磁盘，原位置保留目录链接，可一键迁移和还原
-- **写入防护**：开发工具缓存重定向；应用向系统盘新增内容时提醒
-- **强制退出**：结束占用目录的应用
-- **安装自动换盘**：默认关闭。选择其他磁盘上的安装目录后，可在设置中打开“自动安装到其他磁盘”，需要管理员权限。
-- **垃圾清理**：扫描临时文件、更新安装包、崩溃转储、应用缓存和回收站，勾选并确认后删除；临时文件只处理 7 天以上未使用的
-- **内存优化**：一键收回后台应用的闲置内存，不结束应用；查看各应用占用，可强制退出
-- **在线更新**：从 GitHub 发行版增量更新，只下载差异部分，更新后不留安装包
-- **托盘常驻**：关闭窗口后保留在托盘，右键退出
+### 缓存迁移与安装换盘
 
-### 系统要求
+- **已有缓存**可在“缓存迁移”中移到其他磁盘。原位置保留目录链接，应用仍可使用原路径。
+- **新安装的应用**可在“设置 → 应用安装”中开启“自动安装到其他磁盘”。此功能默认关闭，需要管理员权限。目标盘须为另一块本机固定 NTFS 磁盘，剩余空间需超过 10 GB。
+- **还原**可在对应页面逐项操作。关闭自动换盘会取消待迁移项目，已迁移的应用保持现状。删除 Voluma 前请先还原全部迁移项。迁移期间和还原前，请保留目标目录和盘符。
 
-Windows 10 1903 或更高版本，64 位，.NET Framework 4.8（系统自带）。目前仅在 Windows 11 上测试过，仅有中文界面。
+<details>
+<summary>哪些安装目录会触发自动换盘？</summary>
 
-### 使用
+Voluma 运行时会监控系统盘 `Program Files` 和 `Program Files (x86)` 下新建的顶层目录。安装开始前，程序会尝试把空目录连接到目标盘。已开始写入时，会等待目录大小稳定且文件解除占用后再尝试迁移。目标位置已有同名目录时会另取名称。
 
-从 [Releases](https://github.com/a1meon/Voluma/releases/latest) 下载 `Voluma.exe`，放到固定的文件夹后直接运行。
+已有应用、部分系统和驱动目录、商店应用，以及安装在其他路径的应用不在覆盖范围内。手动创建的顶层目录也可能触发换盘。
 
-- 极速索引需要管理员权限；拒绝后仍可使用，读取和搜索较慢
-- 程序未签名，Windows 可能提示“未知发布者”
-- 写入提醒在写入之后发出，不会阻止写入
-- 迁移后请勿删除存储目录或更改盘符；删除程序前先还原全部已迁移项目
-- 所有分析在本机完成，不上传任何信息；仅检查和下载更新时访问 GitHub
+</details>
 
-数据保存在 `%LOCALAPPDATA%\Voluma`；在程序旁新建 `data` 文件夹可改为便携模式。识别结果可在数据目录的 `known.tsv` 中补充，每行：位置、名称、分类、说明、状态，以 Tab 分隔。
+### 便携模式与识别规则
 
-### 安装自动换盘
+数据默认保存在 `%LOCALAPPDATA%\Voluma`。在程序旁新建 `data` 文件夹即可启用便携模式。可在数据目录的 `known.tsv` 中补充识别规则，每行依次填写位置、名称、分类、说明和状态，各字段用 Tab 分隔。
 
-Voluma 运行且已获得管理员权限时，会监控系统盘的 Program Files 和 Program Files (x86)。新建顶层目录时，程序尝试把空目录连接到目标盘，安装程序仍显示原路径。目标盘须为本机固定 NTFS 磁盘，保留至少 10 GB 空间。与已有目录重名时会另取名称。
+## macOS 使用说明
 
-如果文件已开始写入，程序会等待目录大小稳定、文件解除占用后再尝试迁移。已有应用、部分系统和驱动目录、商店应用以及写到其他路径的安装不在自动换盘范围内。程序根据新建目录判断，手动创建的自定义目录也可能触发。关闭开关会停止处理新目录并取消待迁移项，已换盘的应用可以在“应用安装”页单独还原。
+- **扫描和刷新**　可先扫描“下载”，也可以拖入文件夹或选择外接磁盘。日常更新按 `⌘R`，需要从头扫描时选“切换位置 → 完整重扫…”。
+- **清理缓存**　选中标有“可清旧项”的目录，点“检查可清理项”。程序只检查所选路径下的内容，默认不勾选。请先退出相关应用。
+- **权限和常驻**　遇到受保护的目录，扫描会跳过并显示数量。可在“设置”中管理权限入口和登录时启动。关闭窗口后可从菜单栏重新打开，按 `⌘Q` 完全退出。
 
-## 双平台发布
+[查看 Mac 版的删除建议、快捷键和统计口径](https://github.com/a1meon/Voluma/blob/f11fa5b958c038ad4ee90bb90e0a0f91fb9ce3e8/macOS/README.md)
 
-可以在 GitHub Actions 中手动运行 **Build Voluma**，从同一次提交构建两个平台的附件。工作流只生成构建产物，不发布版本。Mac 产物默认仅有本地签名，正式分发请按 [Mac 签名与公证说明](macOS/README.md#签名与公证) 生成已公证的 DMG。
+## 检查更新
 
-手动构建时按下面的步骤操作。
+应用检查更新时访问 GitHub。Windows 优先下载适用于当前版本的差分补丁，缺少对应补丁时下载完整 EXE。首次使用只需下载 `Voluma.exe`。Mac 通过浏览器下载新版 DMG。
 
-1. 同步修改 `src/Info.cs` 中的两个版本号，在 Windows 运行 `release.ps1`，在 Mac 运行 `./macOS/build.sh`
-2. 建立同版本的标签，如 `v2.3.0`，并推送
-3. 新建同一个发行版，上传 `dist/release` 中的全部文件，以及 `macOS/dist/Voluma.dmg` 和 `macOS/dist/Voluma.dmg.sha256`，文件名不能改
+## 从源码构建
 
-`release.ps1` 会为最近 5 个版本生成差异补丁 `Voluma-<旧版本>.patch`。应用内更新优先下载补丁，没有对应补丁时下载完整的 `Voluma.exe`。
-
-## 编译 Windows 版
-
-需要 Visual Studio 2022 或 Build Tools 自带的 Roslyn 编译器：
+**Windows** 使用 Visual Studio 2022 或 Build Tools 自带的 Roslyn 编译器。在仓库根目录打开 PowerShell，按实际安装路径设置 `CSC`。
 
 ```powershell
 $env:CSC = 'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\Roslyn\csc.exe'
@@ -68,3 +77,21 @@ $env:CSC = 'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Curr
 ```
 
 输出为 `dist\Voluma.exe`。`tests` 中的界面测试会操作真实窗口，并假定项目位于 `D:\Voluma`。
+
+**macOS** 使用 SwiftUI、AppKit 和 Swift Package Manager。[下载 Mac 版 2.4.0 对应的源码 ZIP](https://github.com/a1meon/Voluma/archive/80f9dcf06a990bba17861106c15effc150323e17.zip) 或 [浏览源码](https://github.com/a1meon/Voluma/tree/80f9dcf06a990bba17861106c15effc150323e17/macOS)。原 `v2.4.0` 标签只包含 Windows 代码。安装 Xcode 和命令行工具后，从解压出的仓库根目录运行以下命令。
+
+```sh
+swift test --package-path macOS
+./macOS/build.sh
+./macOS/verify.sh
+```
+
+输出位于 `macOS/dist/`，包含通用版应用、DMG 和 SHA-256 校验文件。[签名与公证说明](https://github.com/a1meon/Voluma/blob/f11fa5b958c038ad4ee90bb90e0a0f91fb9ce3e8/macOS/README.md#签名与公证)
+
+### 发布新版本
+
+1. 在包含两个平台源码的分支中，同步更新 `src/Info.cs` 的 `AssemblyVersion` 和 `AssemblyFileVersion`。
+2. 在 Windows 运行 `.\release.ps1`，在 Mac 构建并验证 DMG。Windows 脚本会为最近最多 5 个支持增量更新的旧版本生成差分补丁。
+3. 给构建所用的提交打上 `vX.Y.Z` 标签。将 `dist/release/` 中的全部文件、`macOS/dist/Voluma.dmg` 和 `macOS/dist/Voluma.dmg.sha256` 原样上传到同一个 GitHub Release。
+
+[Build Voluma 工作流](https://github.com/a1meon/Voluma/blob/80f9dcf06a990bba17861106c15effc150323e17/.github/workflows/build-voluma.yml) 随 Mac 源码提供。将工作流合入默认分支后，可在 GitHub Actions 手动构建两个平台的产物。Mac 产物使用本地签名，工作流不会自动发布版本。
