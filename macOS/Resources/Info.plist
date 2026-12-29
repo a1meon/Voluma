@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleDisplayName</key><string>Voluma</string>
+    <key>CFBundleName</key><string>Voluma</string>
+    <key>CFBundleIdentifier</key><string>com.a1meon.Voluma</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleExecutable</key><string>Voluma</string>
+    <key>CFBundleIconFile</key><string>Voluma.icns</string>
+    <key>CFBundleShortVersionString</key><string>VERSION</string>
+    <key>CFBundleVersion</key><string>VERSION</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSDesktopFolderUsageDescription</key><string>统计桌面文件占用的空间并在本地按名称搜索。</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>统计文稿文件夹占用的空间并在本地按名称搜索。</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>统计下载文件占用的空间并在本地按名称搜索。</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>分析你选择的外接磁盘上的文件大小。</string>
+    <key>NSNetworkVolumesUsageDescription</key><string>分析你选择的网络卷上的文件大小。</string>
+</dict>
+</plist>
